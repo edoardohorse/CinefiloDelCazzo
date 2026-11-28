@@ -18,6 +18,7 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { toast } from '~/components/ui/toast';
 import { deleteFilm, errorMessage, getFilm, setSeen } from '~/lib/api';
+import { paths } from '~/router';
 
 export const route = defineFileRoute('/films/:id', {
   preload: ({ params }) => void getFilm(params.id),
@@ -36,7 +37,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
     try {
       await deleteFilm(f.id);
       toast.success('Film eliminato', { description: f.name });
-      navigate('/', { replace: true });
+      navigate(paths(), { replace: true });
     } catch (err) {
       toast.error('Impossibile eliminare', { description: errorMessage(err) });
     }
@@ -53,7 +54,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
   return (
     <main class="mx-auto w-full max-w-4xl px-4 py-8">
       <Title>{`${film().name} · Cinefilo`}</Title>
-      <a href="/" class="text-sm text-muted-foreground hover:text-foreground">
+      <a href={paths()} class="text-sm text-muted-foreground hover:text-foreground">
         ← Tutti i film
       </a>
       <div class="mt-4 grid gap-8 md:grid-cols-[16rem_1fr]">
@@ -103,7 +104,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
             <Button variant={film().seen ? 'secondary' : 'default'} onClick={toggleSeen}>
               {film().seen ? 'Segna da vedere' : 'Segna come visto'}
             </Button>
-            <Button as="a" href={`/films/${film().id}/edit`} variant="outline">
+            <Button as="a" href={paths.films(film().id).edit()} variant="outline">
               Modifica
             </Button>
             <Button variant="destructive" onClick={() => setConfirmOpen(true)}>

@@ -13,6 +13,7 @@ import (
 	"github.com/cinefilodelcazzo/api/internal/films"
 	"github.com/cinefilodelcazzo/api/internal/httpx"
 	"github.com/cinefilodelcazzo/api/internal/tmdb"
+	"github.com/cinefilodelcazzo/api/internal/webui"
 )
 
 func NewRouter(store films.Store, lookup *tmdb.Client, trusted []netip.Prefix, devUser string) http.Handler {
@@ -37,5 +38,8 @@ func NewRouter(store films.Store, lookup *tmdb.Client, trusted []netip.Prefix, d
 			lookup.Routes(r)
 		})
 	})
+	// Everything outside /api is the SPA (embedded build). Auth is the
+	// gateway's job: its forward_auth runs before any page is served.
+	r.Handle("/*", webui.Handler())
 	return r
 }

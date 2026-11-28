@@ -27,7 +27,8 @@ export type SortField = 'name' | 'release_date' | 'created_at';
 export type SortOrder = 'asc' | 'desc';
 
 const api = ky.create({
-  prefix: '/api/',
+  // Under the app's base path (e.g. /cinefilo/api/ in production).
+  prefix: `${import.meta.env.BASE_URL}api/`,
   hooks: {
     afterResponse: [
       ({ response }) => {

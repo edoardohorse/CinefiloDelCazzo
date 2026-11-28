@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~
 import { toast } from '~/components/ui/toast';
 import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
 import { errorMessage, type Film, getFilms, setSeen, type SortField, type SortOrder } from '~/lib/api';
+import { paths } from '~/router';
 
 const SORTS = [
   { value: 'name.asc', label: 'Titolo A–Z' },
@@ -81,7 +82,7 @@ export default function FilmList() {
             <For each={SORTS}>{(s) => <SelectItem value={s.value}>{s.label}</SelectItem>}</For>
           </SelectContent>
         </Select>
-        <Button as="a" href="/films/new">
+        <Button as="a" href={paths.films.new()}>
           + Aggiungi
         </Button>
       </div>

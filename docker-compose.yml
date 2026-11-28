@@ -1,78 +1,29 @@
+# Produzione: solo l'app. Gateway HTTPS, login (Authelia + LLDAP) e Postgres
+# stanno nel repo edoardohorse_infra, che crea le rete usata qui sotto.
+# Procedura: docs/deploy.md.
+
+name: cinefilo
+
 services:
-  postgres:
-    image: postgres:18-alpine
-    environment:
-      POSTGRES_DB: cinefilo
-      POSTGRES_USER: cinefilo
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
-      AUTHELIA_DB_PASSWORD: ${AUTHELIA_DB_PASSWORD:?set in .env}
-    volumes:
-      # Postgres 18 images keep data under /var/lib/postgresql/<major>/, so mount the parent.
-      - postgres_data:/var/lib/postgresql
-      - ./deploy/postgres/init-authelia.sh:/docker-entrypoint-initdb.d/10-authelia.sh:ro
-    ports:
-      - "127.0.0.1:5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cinefilo -d cinefilo"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-
-  api:
-    build: ./api
-    environment:
-      DATABASE_URL: postgres://cinefilo:${POSTGRES_PASSWORD}@postgres:5432/cinefilo?sslmode=disable
-      # Only Caddy may set Remote-* headers: trust its fixed IP, nothing else on the network.
-      TRUSTED_PROXY: 172.30.0.10/32
-      # Optional: enables title autocomplete. TMDB "API Read Access Token" (v4).
-      TMDB_API_TOKEN: ${TMDB_API_TOKEN:-}
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
-
-  authelia:
-    image: authelia/authelia:4.39
-    environment:
-      X_AUTHELIA_CONFIG_FILTERS: template
-      APP_DOMAIN: ${APP_DOMAIN:-cinefilo.localhost}
-      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET: ${AUTHELIA_JWT_SECRET:?set in .env}
-      AUTHELIA_SESSION_SECRET: ${AUTHELIA_SESSION_SECRET:?set in .env}
-      AUTHELIA_STORAGE_ENCRYPTION_KEY: ${AUTHELIA_STORAGE_ENCRYPTION_KEY:?set in .env}
-      AUTHELIA_STORAGE_POSTGRES_PASSWORD: ${AUTHELIA_DB_PASSWORD}
-    volumes:
-      - ./deploy/authelia:/config
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
-
-  caddy:
+  cinefilo:
+    image: cinefilo:${CINEFILO_COMMIT:-latest}
     build:
       context: .
-      dockerfile: deploy/caddy/Dockerfile
-    environment:
-      APP_DOMAIN: ${APP_DOMAIN:-cinefilo.localhost}
-    networks:
-      default:
-        ipv4_address: 172.30.0.10
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - caddy_data:/data
-    depends_on:
-      - api
-      - authelia
+      args:
+        CINEFILO_BASE: ${PUBLIC_BASE_PATH:-/cinefilo}/
     restart: unless-stopped
+    environment:
+      # Da `make db-url NOME=cinefilo` nel repo infra; pool piccolo (Postgres condiviso).
+      DATABASE_URL: ${DATABASE_URL:?imposta DATABASE_URL in .env}
+      PUBLIC_BASE_PATH: ${PUBLIC_BASE_PATH:-/cinefilo}
+      # Solo il gateway (IP fisso sulla rete infra_cinefilo) può impostare Remote-User.
+      TRUSTED_PROXY: 172.31.12.10/32
+      TMDB_API_TOKEN: ${TMDB_API_TOKEN:-}
+    networks:
+      cinefilo:
+        aliases: [cinefilo]
 
 networks:
-  default:
-    ipam:
-      config:
-        - subnet: 172.30.0.0/24
-
-volumes:
-  postgres_data:
-  caddy_data:
+  cinefilo:
+    name: infra_cinefilo
+    external: true

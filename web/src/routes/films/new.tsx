@@ -4,6 +4,7 @@ import FilmForm from '~/components/FilmForm';
 import { toast } from '~/components/ui/toast';
 import { createFilm, errorMessage } from '~/lib/api';
 import { toRequestBody } from '~/lib/schema';
+import { paths } from '~/router';
 
 export default function NewFilm() {
   const navigate = useNavigate();
@@ -12,7 +13,7 @@ export default function NewFilm() {
     try {
       const film = await createFilm(toRequestBody(form));
       toast.success('Film aggiunto', { description: film.name });
-      navigate(`/films/${film.id}`);
+      navigate(paths.films(film.id));
     } catch (err) {
       throw new Error(errorMessage(err));
     }

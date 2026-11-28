@@ -2,8 +2,4 @@
 **/dist
 .git
 .idea
-frontend
-backend
-types
-test
-sqlite_data
+.env

@@ -4,12 +4,13 @@ import { Button } from '~/components/ui/button';
 import { Spinner } from '~/components/ui/spinner';
 import { Toaster } from '~/components/ui/toast';
 import { errorMessage, getMe } from '~/lib/api';
-import { Router } from './router';
+import { paths, Router } from './router';
 import './App.css';
 
-/** Authelia's portal lives on auth.<app domain>; in local dev there is none. */
+/** Shared Authelia portal (VITE_AUTH_URL, default <origin>/auth); in local dev there is none. */
 function logoutUrl() {
-  return `${location.protocol}//auth.${location.host}/logout?rd=${encodeURIComponent(location.origin)}`;
+  const auth = import.meta.env.VITE_AUTH_URL ?? `${location.origin}/auth`;
+  return `${auth}/logout?rd=${encodeURIComponent(location.origin + import.meta.env.BASE_URL)}`;
 }
 
 function UserMenu() {
@@ -42,7 +43,7 @@ export default function App() {
           <Title>Cinefilo</Title>
           <header class="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
             <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-              <a href="/" class="text-lg font-semibold tracking-tight">
+              <a href={paths()} class="text-lg font-semibold tracking-tight">
                 🎬 Cinefilo
               </a>
               <div class="ms-auto">

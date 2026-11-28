@@ -46,7 +46,7 @@ func run() error {
 	}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           internal.NewRouter(films.NewRepo(pool), lookup, cfg.TrustedProxies, cfg.DevUser),
+		Handler:           internal.NewRouter(films.NewRepo(pool, cfg.BasePath), lookup, cfg.TrustedProxies, cfg.DevUser),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {

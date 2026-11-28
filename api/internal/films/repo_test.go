@@ -3,6 +3,7 @@ package films_test
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/cinefilodelcazzo/api/internal"
@@ -24,15 +25,15 @@ func TestRepoIntegration(t *testing.T) {
 	if _, err := pool.Exec(ctx, "TRUNCATE films RESTART IDENTITY"); err != nil {
 		t.Fatal(err)
 	}
-	r := films.NewRepo(pool)
+	r := films.NewRepo(pool, "/cinefilo")
 
 	png := []byte("\x89PNG\r\n\x1a\n")
 	a, err := r.Create(ctx, "alice", films.Input{Name: "Zeta", Type: films.TypeFilm, Thumbnail: png, ThumbnailMIME: "image/png"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.ThumbnailURL == nil {
-		t.Fatal("expected thumbnail url")
+	if a.ThumbnailURL == nil || !strings.HasPrefix(*a.ThumbnailURL, "/cinefilo/api/films/") {
+		t.Fatalf("thumbnail url must carry the base path: %v", a.ThumbnailURL)
 	}
 	if _, err := r.Create(ctx, "alice", films.Input{Name: "alpha", Type: films.TypeAnime, Links: []string{"x"}}); err != nil {
 		t.Fatal(err)

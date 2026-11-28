@@ -17,6 +17,8 @@ type Config struct {
 	DevUser string
 	// TMDBToken is the TMDB v4 read access token used for title autocomplete (optional).
 	TMDBToken string
+	// BasePath is the public prefix the gateway serves the app under ("" or "/cinefilo").
+	BasePath string
 }
 
 func Load() (Config, error) {
@@ -25,6 +27,7 @@ func Load() (Config, error) {
 		Port:        getenv("PORT", "8080"),
 		DevUser:     os.Getenv("DEV_USER"),
 		TMDBToken:   os.Getenv("TMDB_API_TOKEN"),
+		BasePath:    strings.TrimRight(os.Getenv("PUBLIC_BASE_PATH"), "/"),
 	}
 	if c.DatabaseURL == "" {
 		return c, fmt.Errorf("DATABASE_URL is required")

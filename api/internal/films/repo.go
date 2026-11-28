@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -12,9 +13,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type Repo struct{ db *pgxpool.Pool }
+type Repo struct {
+	db *pgxpool.Pool
+	// basePath prefixes public URLs (e.g. "/cinefilo" behind the shared gateway).
+	basePath string
+}
 
-func NewRepo(db *pgxpool.Pool) *Repo { return &Repo{db: db} }
+func NewRepo(db *pgxpool.Pool, basePath string) *Repo {
+	return &Repo{db: db, basePath: strings.TrimRight(basePath, "/")}
+}
 
 // sortColumns whitelists sortable columns; values are interpolated into SQL.
 var sortColumns = map[string]string{
@@ -26,7 +33,7 @@ var sortColumns = map[string]string{
 const cols = `id, name, description, type, release_date, end_date, links, seen,
 	thumbnail IS NOT NULL, created_at, updated_at`
 
-func scan(row pgx.Row) (Film, error) {
+func (r *Repo) scan(row pgx.Row) (Film, error) {
 	var (
 		f        Film
 		rel, end *time.Time
@@ -50,7 +57,7 @@ func scan(row pgx.Row) (Film, error) {
 		f.Links = []string{}
 	}
 	if hasThumb {
-		u := "/api/films/" + strconv.FormatInt(f.ID, 10) + "/thumbnail?v=" +
+		u := r.basePath + "/api/films/" + strconv.FormatInt(f.ID, 10) + "/thumbnail?v=" +
 			strconv.FormatInt(f.UpdatedAt.UnixMilli(), 10)
 		f.ThumbnailURL = &u
 	}
@@ -82,7 +89,7 @@ func (r *Repo) List(ctx context.Context, owner string, s Sort) ([]Film, error) {
 	defer rows.Close()
 	out := []Film{}
 	for rows.Next() {
-		f, err := scan(rows)
+		f, err := r.scan(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -92,7 +99,7 @@ func (r *Repo) List(ctx context.Context, owner string, s Sort) ([]Film, error) {
 }
 
 func (r *Repo) Get(ctx context.Context, owner string, id int64) (Film, error) {
-	return scan(r.db.QueryRow(ctx, `SELECT `+cols+` FROM films WHERE owner = $1 AND id = $2`, owner, id))
+	return r.scan(r.db.QueryRow(ctx, `SELECT `+cols+` FROM films WHERE owner = $1 AND id = $2`, owner, id))
 }
 
 func linksOrEmpty(l []string) []string {
@@ -107,7 +114,7 @@ func (r *Repo) Create(ctx context.Context, owner string, in Input) (Film, error)
 	if in.Thumbnail != nil {
 		mime = &in.ThumbnailMIME
 	}
-	f, err := scan(r.db.QueryRow(ctx, `
+	f, err := r.scan(r.db.QueryRow(ctx, `
 		INSERT INTO films (owner, name, description, type, release_date, end_date, links, seen, thumbnail, thumbnail_mime)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		RETURNING `+cols,
@@ -121,7 +128,7 @@ func (r *Repo) Update(ctx context.Context, owner string, id int64, in Input) (Fi
 	if in.Thumbnail != nil {
 		mime = &in.ThumbnailMIME
 	}
-	f, err := scan(r.db.QueryRow(ctx, `
+	f, err := r.scan(r.db.QueryRow(ctx, `
 		UPDATE films SET
 			name = $3, description = $4, type = $5, release_date = $6, end_date = $7, links = $8, seen = $9,
 			thumbnail      = CASE WHEN $12 THEN NULL WHEN $10::bytea IS NOT NULL THEN $10 ELSE thumbnail END,
@@ -135,7 +142,7 @@ func (r *Repo) Update(ctx context.Context, owner string, id int64, in Input) (Fi
 }
 
 func (r *Repo) SetSeen(ctx context.Context, owner string, id int64, seen bool) (Film, error) {
-	return scan(r.db.QueryRow(ctx,
+	return r.scan(r.db.QueryRow(ctx,
 		`UPDATE films SET seen = $3, updated_at = now() WHERE owner = $1 AND id = $2 RETURNING `+cols,
 		owner, id, seen))
 }

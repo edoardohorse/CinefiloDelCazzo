@@ -9,6 +9,7 @@ import { Textarea } from '~/components/ui/textarea';
 import TitleSearch from '~/components/TitleSearch';
 import type { Film, LookupDetails } from '~/lib/api';
 import { type FilmFormErrors, validateFilmForm } from '~/lib/schema';
+import { paths } from '~/router';
 
 const TYPES = [
   { value: 'film', label: 'Film' },
@@ -185,7 +186,7 @@ export default function FilmForm(props: Props) {
         <FieldError message={submitError()} />
 
         <div class="flex justify-end gap-2">
-          <Button as="a" href="/" variant="ghost">
+          <Button as="a" href={paths()} variant="ghost">
             Annulla
           </Button>
           <Button type="submit" disabled={saving()}>

@@ -7,6 +7,7 @@ import FilmForm from '~/components/FilmForm';
 import { toast } from '~/components/ui/toast';
 import { errorMessage, getFilm, updateFilm } from '~/lib/api';
 import { toRequestBody } from '~/lib/schema';
+import { paths } from '~/router';
 
 export const route = defineFileRoute('/films/:id/edit', {
   preload: ({ params }) => void getFilm(params.id),
@@ -21,7 +22,7 @@ export default function EditFilm(props: RouteProps<typeof route>) {
       const extra: Record<string, string> = removeThumbnail ? { removeThumbnail: 'true' } : {};
       const updated = await updateFilm(film().id, toRequestBody(form, extra));
       toast.success('Modifiche salvate');
-      navigate(`/films/${updated.id}`);
+      navigate(paths.films(updated.id));
     } catch (err) {
       throw new Error(errorMessage(err));
     }
