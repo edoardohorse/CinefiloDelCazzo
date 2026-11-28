@@ -54,6 +54,8 @@ type Input struct {
 	ThumbnailMIME string
 	// RemoveThumbnail clears the stored thumbnail on update.
 	RemoveThumbnail bool
+	// PosterURL is a remote cover to download when no file is uploaded.
+	PosterURL string
 }
 
 type Thumbnail struct {

@@ -78,6 +78,7 @@ export function toRequestBody(form: FormData, extra?: Record<string, string>): F
   for (const link of data.links) body.append('links', link);
   if (form.get('seen')) body.set('seen', 'true');
   if (data.thumbnail) body.set('thumbnail', data.thumbnail);
+  else if (form.get('posterUrl')) body.set('posterUrl', String(form.get('posterUrl')));
   for (const [k, val] of Object.entries(extra ?? {})) body.set(k, val);
   return body;
 }

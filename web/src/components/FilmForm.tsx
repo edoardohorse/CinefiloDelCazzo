@@ -6,7 +6,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~
 import { Spinner } from '~/components/ui/spinner';
 import { Switch } from '~/components/ui/switch';
 import { Textarea } from '~/components/ui/textarea';
-import type { Film } from '~/lib/api';
+import TitleSearch from '~/components/TitleSearch';
+import type { Film, LookupDetails } from '~/lib/api';
 import { type FilmFormErrors, validateFilmForm } from '~/lib/schema';
 
 const TYPES = [
@@ -35,6 +36,11 @@ export default function FilmForm(props: Props) {
   const [saving, setSaving] = createSignal(false);
   const [preview, setPreview] = createSignal<string | null>(null);
   const [removed, setRemoved] = createSignal(false);
+  // Remote cover picked from TMDB; the server downloads it on save.
+  const [poster, setPoster] = createSignal<string | null>(null);
+  // Writable derived signal: follows props.film, but the TMDB prefill can override it.
+  const [type, setType] = createSignal<string>(() => props.film?.type ?? 'film');
+  let formEl!: HTMLFormElement;
 
   onCleanup(() => {
     const url = preview();
@@ -46,7 +52,30 @@ export default function FilmForm(props: Props) {
     if (old) URL.revokeObjectURL(old);
     const file = e.currentTarget.files?.[0];
     setPreview(file ? URL.createObjectURL(file) : null);
+    if (file) setPoster(null);
     setRemoved(false);
+  }
+
+  /** Fills the form with what TMDB knows about the picked title. */
+  function applyDetails(d: LookupDetails) {
+    const field = (name: string) => formEl.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
+    const set = (name: string, value: string) => {
+      const el = field(name);
+      if (el) el.value = value;
+    };
+    set('description', d.description);
+    set('releaseDate', d.releaseDate);
+    set('endDate', d.endDate);
+    set('links', d.links.join('\n'));
+    setType(d.type);
+    if (d.posterUrl) {
+      const old = preview();
+      if (old) URL.revokeObjectURL(old);
+      setPreview(null);
+      set('thumbnail', '');
+      setPoster(d.posterUrl);
+    }
+    setErrors({});
   }
 
   async function submit(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
@@ -66,10 +95,11 @@ export default function FilmForm(props: Props) {
     }
   }
 
-  const currentImage = () => preview() ?? (removed() ? null : (props.film?.thumbnailUrl ?? null));
+  const currentImage = () => preview() ?? poster() ?? (removed() ? null : (props.film?.thumbnailUrl ?? null));
 
   return (
-    <form class="grid gap-6 md:grid-cols-[14rem_1fr]" onSubmit={submit} novalidate>
+    <form ref={formEl} class="grid gap-6 md:grid-cols-[14rem_1fr]" onSubmit={submit} novalidate>
+      <Show when={poster()}>{(url) => <input type="hidden" name="posterUrl" value={url()} />}</Show>
       <div class="flex flex-col gap-3">
         <Label for="thumbnail">Copertina</Label>
         <div class="flex aspect-[2/3] items-center justify-center overflow-hidden rounded-xl border bg-muted">
@@ -81,7 +111,7 @@ export default function FilmForm(props: Props) {
           </Show>
         </div>
         <Input id="thumbnail" name="thumbnail" type="file" accept="image/jpeg,image/png,image/webp" onChange={onFile} />
-        <Show when={props.film?.thumbnailUrl && !removed() && !preview()}>
+        <Show when={props.film?.thumbnailUrl && !removed() && !preview() && !poster()}>
           <Button type="button" variant="ghost" size="sm" onClick={() => setRemoved(true)}>
             Rimuovi copertina
           </Button>
@@ -92,14 +122,21 @@ export default function FilmForm(props: Props) {
       <div class="flex flex-col gap-5">
         <div class="grid gap-2">
           <Label for="name">Titolo</Label>
-          <Input id="name" name="name" defaultValue={props.film?.name ?? ''} aria-invalid={errors().name ? "true" : undefined} required />
+          <Show
+            when={props.film}
+            fallback={<TitleSearch id="name" invalid={!!errors().name} onDetails={applyDetails} />}
+          >
+            {(film) => (
+              <Input id="name" name="name" defaultValue={film().name} aria-invalid={errors().name ? 'true' : undefined} required />
+            )}
+          </Show>
           <FieldError message={errors().name} />
         </div>
 
         <div class="grid gap-5 sm:grid-cols-3">
           <div class="grid gap-2">
             <Label>Tipo</Label>
-            <Select name="type" items={TYPES} defaultValue={props.film?.type ?? 'film'}>
+            <Select name="type" items={TYPES} value={type()} onValueChange={(v: string | null) => v && setType(v)}>
               <SelectTrigger class="w-full" aria-label="Tipo">
                 <SelectValue placeholder="Scegli" />
               </SelectTrigger>

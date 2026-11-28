@@ -15,6 +15,8 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	// DevUser, when set, authenticates every request as this user (local dev only).
 	DevUser string
+	// TMDBToken is the TMDB v4 read access token used for title autocomplete (optional).
+	TMDBToken string
 }
 
 func Load() (Config, error) {
@@ -22,6 +24,7 @@ func Load() (Config, error) {
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		Port:        getenv("PORT", "8080"),
 		DevUser:     os.Getenv("DEV_USER"),
+		TMDBToken:   os.Getenv("TMDB_API_TOKEN"),
 	}
 	if c.DatabaseURL == "" {
 		return c, fmt.Errorf("DATABASE_URL is required")

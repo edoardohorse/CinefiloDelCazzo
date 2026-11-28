@@ -12,9 +12,10 @@ import (
 	"github.com/cinefilodelcazzo/api/internal/auth"
 	"github.com/cinefilodelcazzo/api/internal/films"
 	"github.com/cinefilodelcazzo/api/internal/httpx"
+	"github.com/cinefilodelcazzo/api/internal/tmdb"
 )
 
-func NewRouter(store films.Store, trusted []netip.Prefix, devUser string) http.Handler {
+func NewRouter(store films.Store, lookup *tmdb.Client, trusted []netip.Prefix, devUser string) http.Handler {
 	r := chi.NewRouter()
 	// No RealIP: auth trusts the TCP peer address, which X-Forwarded-For must not override.
 	r.Use(middleware.RequestID, middleware.Recoverer, middleware.Timeout(30*time.Second))
@@ -28,7 +29,12 @@ func NewRouter(store films.Store, trusted []netip.Prefix, devUser string) http.H
 			r.Get("/me", func(w http.ResponseWriter, r *http.Request) {
 				httpx.JSON(w, http.StatusOK, auth.FromContext(r.Context()))
 			})
-			films.NewHandler(store).Routes(r)
+			var posters films.PosterFetcher
+			if lookup.Configured() {
+				posters = lookup
+			}
+			films.NewHandler(store, posters).Routes(r)
+			lookup.Routes(r)
 		})
 	})
 	return r

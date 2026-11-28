@@ -53,4 +53,14 @@ describe('toRequestBody', () => {
     expect(body.getAll('links')).toEqual(['https://a.example', 'https://b.example']);
     expect(body.has('thumbnail')).toBe(false);
   });
+
+  test('forwards posterUrl only when no file was uploaded', () => {
+    const poster = 'https://image.tmdb.org/t/p/w780/a.jpg';
+    expect(toRequestBody(form({ name: 'x', type: 'film', posterUrl: poster })).get('posterUrl')).toBe(poster);
+    const withFile = toRequestBody(
+      form({ name: 'x', type: 'film', posterUrl: poster, thumbnail: new File(['x'], 'a.png', { type: 'image/png' }) }),
+    );
+    expect(withFile.has('posterUrl')).toBe(false);
+    expect(withFile.has('thumbnail')).toBe(true);
+  });
 });

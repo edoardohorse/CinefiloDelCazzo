@@ -65,6 +65,13 @@ export default function App() {
               {props.children}
             </Loading>
           </Errored>
+          <footer class="mx-auto max-w-6xl px-4 py-8 text-xs text-muted-foreground">
+            Dati e copertine da{' '}
+            <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">
+              TMDB
+            </a>
+            . Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
+          </footer>
           <Toaster />
         </>
       )}

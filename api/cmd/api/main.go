@@ -13,6 +13,7 @@ import (
 	"github.com/cinefilodelcazzo/api/internal"
 	"github.com/cinefilodelcazzo/api/internal/config"
 	"github.com/cinefilodelcazzo/api/internal/films"
+	"github.com/cinefilodelcazzo/api/internal/tmdb"
 )
 
 func main() {
@@ -36,12 +37,16 @@ func run() error {
 	}
 	defer pool.Close()
 
+	lookup := tmdb.New(cfg.TMDBToken)
+	if !lookup.Configured() {
+		slog.Warn("TMDB_API_TOKEN not set: title autocomplete disabled")
+	}
 	if cfg.DevUser != "" {
 		slog.Warn("DEV_USER set: authentication is bypassed", "user", cfg.DevUser)
 	}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           internal.NewRouter(films.NewRepo(pool), cfg.TrustedProxies, cfg.DevUser),
+		Handler:           internal.NewRouter(films.NewRepo(pool), lookup, cfg.TrustedProxies, cfg.DevUser),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {

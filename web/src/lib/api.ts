@@ -83,3 +83,38 @@ export async function deleteFilm(id: number) {
   await api.delete(`films/${id}`);
   await refreshFilms();
 }
+
+// --- TMDB lookup (title autocomplete) ---
+
+export interface Suggestion {
+  tmdbId: number;
+  mediaType: 'movie' | 'tv';
+  title: string;
+  originalTitle: string;
+  year: string;
+  posterThumb: string | null;
+  anime: boolean;
+}
+
+export interface LookupDetails {
+  name: string;
+  description: string;
+  type: FilmType;
+  releaseDate: string;
+  endDate: string;
+  links: string[];
+  posterUrl: string | null;
+}
+
+/** True when the API answered 503: TMDB_API_TOKEN is not configured. */
+export function isLookupDisabled(err: unknown) {
+  return isHTTPError(err) && err.response.status === 503;
+}
+
+export function searchTitles(q: string, signal?: AbortSignal) {
+  return api.get('lookup', { searchParams: { q }, signal, retry: 0 }).json<Suggestion[]>();
+}
+
+export function getLookupDetails(mediaType: Suggestion['mediaType'], id: number) {
+  return api.get(`lookup/${mediaType}/${id}`).json<LookupDetails>();
+}

@@ -33,9 +33,41 @@ type Store interface {
 	Thumbnail(ctx context.Context, owner string, id int64) (Thumbnail, error)
 }
 
-type Handler struct{ store Store }
+// PosterFetcher downloads a remote cover (e.g. a TMDB poster) chosen in the autocomplete.
+type PosterFetcher interface {
+	FetchPoster(ctx context.Context, url string) ([]byte, string, error)
+}
 
-func NewHandler(s Store) *Handler { return &Handler{store: s} }
+type Handler struct {
+	store   Store
+	posters PosterFetcher
+}
+
+// NewHandler builds the films routes; posters may be nil to disable posterUrl.
+func NewHandler(s Store, posters PosterFetcher) *Handler { return &Handler{store: s, posters: posters} }
+
+// readInput parses the form and, when no file was uploaded, downloads posterUrl.
+func (h *Handler) readInput(w http.ResponseWriter, r *http.Request) (Input, bool) {
+	in, err := parseInput(r)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, err.Error())
+		return in, false
+	}
+	if in.Thumbnail == nil && in.PosterURL != "" {
+		if h.posters == nil {
+			httpx.Error(w, http.StatusBadRequest, "posterUrl non supportato")
+			return in, false
+		}
+		data, mime, err := h.posters.FetchPoster(r.Context(), in.PosterURL)
+		if err != nil {
+			slog.WarnContext(r.Context(), "poster download failed", "url", in.PosterURL, "err", err)
+			httpx.Error(w, http.StatusBadRequest, "impossibile scaricare la copertina")
+			return in, false
+		}
+		in.Thumbnail, in.ThumbnailMIME, in.RemoveThumbnail = data, mime, false
+	}
+	return in, true
+}
 
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/films", h.list)
@@ -98,9 +130,8 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	in, err := parseInput(r)
-	if err != nil {
-		httpx.Error(w, http.StatusBadRequest, err.Error())
+	in, ok := h.readInput(w, r)
+	if !ok {
 		return
 	}
 	f, err := h.store.Create(r.Context(), owner(r), in)
@@ -116,9 +147,8 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	in, err := parseInput(r)
-	if err != nil {
-		httpx.Error(w, http.StatusBadRequest, err.Error())
+	in, ok := h.readInput(w, r)
+	if !ok {
 		return
 	}
 	f, err := h.store.Update(r.Context(), owner(r), id, in)
@@ -225,6 +255,7 @@ func parseInput(r *http.Request) (Input, error) {
 	}
 	in.Seen = r.FormValue("seen") == "true"
 	in.RemoveThumbnail = r.FormValue("removeThumbnail") == "true"
+	in.PosterURL = strings.TrimSpace(r.FormValue("posterUrl"))
 
 	file, hdr, err := r.FormFile("thumbnail")
 	if errors.Is(err, http.ErrMissingFile) || errors.Is(err, http.ErrNotMultipart) {

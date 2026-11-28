@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/cinefilodelcazzo/api/internal/films"
+	"github.com/cinefilodelcazzo/api/internal/tmdb"
 )
 
 // memStore is an in-memory films.Store keyed by owner.
@@ -152,7 +153,7 @@ func filmForm(t *testing.T, name string, thumb []byte) (*bytes.Buffer, string) {
 }
 
 func TestAuthRequired(t *testing.T) {
-	h := NewRouter(newMem(), loopback, "")
+	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
 	if rec := do(t, h, "GET", "/api/films", "", nil, ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("no header: got %d", rec.Code)
 	}
@@ -162,7 +163,7 @@ func TestAuthRequired(t *testing.T) {
 }
 
 func TestUntrustedProxyRejected(t *testing.T) {
-	h := NewRouter(newMem(), loopback, "")
+	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
 	req := httptest.NewRequest("GET", "/api/films", nil)
 	req.RemoteAddr = "10.9.9.9:1234"
 	req.Header.Set("Remote-User", "mallory")
@@ -176,7 +177,7 @@ func TestUntrustedProxyRejected(t *testing.T) {
 }
 
 func TestCRUDAndIsolation(t *testing.T) {
-	h := NewRouter(newMem(), loopback, "")
+	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
 
 	body, ct := filmForm(t, "Lupin", pngHeader)
 	rec := do(t, h, "POST", "/api/films", "alice", body, ct)
@@ -233,11 +234,14 @@ func TestCRUDAndIsolation(t *testing.T) {
 }
 
 func TestValidation(t *testing.T) {
-	h := NewRouter(newMem(), loopback, "")
+	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
 	cases := map[string]func(*multipart.Writer){
 		"missing name": func(w *multipart.Writer) {},
 		"bad type":     func(w *multipart.Writer) { _ = w.WriteField("name", "x"); _ = w.WriteField("type", "series") },
-		"bad date":     func(w *multipart.Writer) { _ = w.WriteField("name", "x"); _ = w.WriteField("releaseDate", "01/02/2024") },
+		"bad date": func(w *multipart.Writer) {
+			_ = w.WriteField("name", "x")
+			_ = w.WriteField("releaseDate", "01/02/2024")
+		},
 		"bad image": func(w *multipart.Writer) {
 			_ = w.WriteField("name", "x")
 			fw, _ := w.CreateFormFile("thumbnail", "a.txt")
@@ -257,5 +261,61 @@ func TestValidation(t *testing.T) {
 	}
 	if rec := do(t, h, "GET", "/api/films?sort=password", "alice", nil, ""); rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad sort: got %d", rec.Code)
+	}
+}
+
+func TestLookupNotConfigured(t *testing.T) {
+	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
+	if rec := do(t, h, "GET", "/api/lookup?q=lupin", "alice", nil, ""); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("got %d", rec.Code)
+	}
+	body, ct := filmFormPoster(t, "x", "https://image.tmdb.org/t/p/w780/a.jpg", nil)
+	if rec := do(t, h, "POST", "/api/films", "alice", body, ct); rec.Code != http.StatusBadRequest {
+		t.Fatalf("posterUrl without tmdb: got %d", rec.Code)
+	}
+}
+
+func filmFormPoster(t *testing.T, name, poster string, upload []byte) (*bytes.Buffer, string) {
+	t.Helper()
+	var b bytes.Buffer
+	w := multipart.NewWriter(&b)
+	_ = w.WriteField("name", name)
+	_ = w.WriteField("posterUrl", poster)
+	if upload != nil {
+		fw, _ := w.CreateFormFile("thumbnail", "c.png")
+		_, _ = fw.Write(upload)
+	}
+	_ = w.Close()
+	return &b, w.FormDataContentType()
+}
+
+func TestCreateWithPosterURL(t *testing.T) {
+	jpeg := []byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00")
+	images := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(jpeg) }))
+	defer images.Close()
+	lookup := tmdb.New("tok")
+	lookup.ImageBase = images.URL + "/t/p/"
+	store := newMem()
+	h := NewRouter(store, lookup, loopback, "")
+
+	body, ct := filmFormPoster(t, "Remote", images.URL+"/t/p/w780/a.jpg", nil)
+	if rec := do(t, h, "POST", "/api/films", "alice", body, ct); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	if got := store.thumbs[1].MIME; got != "image/jpeg" {
+		t.Fatalf("poster should be downloaded and stored, mime=%q", got)
+	}
+
+	body, ct = filmFormPoster(t, "Uploaded", images.URL+"/t/p/w780/a.jpg", pngHeader)
+	if rec := do(t, h, "POST", "/api/films", "alice", body, ct); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	if got := store.thumbs[2].MIME; got != "image/png" {
+		t.Fatalf("uploaded file must win over posterUrl, mime=%q", got)
+	}
+
+	body, ct = filmFormPoster(t, "Evil", "http://169.254.169.254/latest", nil)
+	if rec := do(t, h, "POST", "/api/films", "alice", body, ct); rec.Code != http.StatusBadRequest {
+		t.Fatalf("foreign posterUrl: got %d", rec.Code)
 	}
 }
