@@ -1,0 +1,11 @@
+# Copy to users_database.yml (git-ignored). Demo login: demo / demo — change it.
+# Generate a hash with:
+#   docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2 --password 'yourpassword'
+users:
+  demo:
+    disabled: false
+    displayname: Demo User
+    email: demo@example.com
+    # password: demo
+    password: "$argon2id$v=19$m=65536,t=3,p=4$z0t7QXRI7rFmxtoJrCKjBw$GY1pvaITsgPcxCIm0VCR6Lel0ZwgXPqQbBGC7uJG8QQ"
+    groups: []

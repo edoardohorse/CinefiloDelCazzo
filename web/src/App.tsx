@@ -1,0 +1,73 @@
+import { Title } from '@solidjs/meta';
+import { createMemo, Errored, Loading } from 'solid-js';
+import { Button } from '~/components/ui/button';
+import { Spinner } from '~/components/ui/spinner';
+import { Toaster } from '~/components/ui/toast';
+import { errorMessage, getMe } from '~/lib/api';
+import { Router } from './router';
+import './App.css';
+
+/** Authelia's portal lives on auth.<app domain>; in local dev there is none. */
+function logoutUrl() {
+  return `${location.protocol}//auth.${location.host}/logout?rd=${encodeURIComponent(location.origin)}`;
+}
+
+function UserMenu() {
+  const me = createMemo(() => getMe());
+  return (
+    <div class="flex items-center gap-3 text-sm">
+      <span class="hidden text-muted-foreground sm:inline">{me().name || me().username}</span>
+      <Button as="a" href={logoutUrl()} target="_self" variant="ghost" size="sm">
+        Esci
+      </Button>
+    </div>
+  );
+}
+
+function PageError(props: { error: unknown; reset: () => void }) {
+  return (
+    <main class="mx-auto flex max-w-md flex-col items-center gap-4 px-4 py-16 text-center">
+      <h1 class="text-xl font-semibold">Qualcosa è andato storto</h1>
+      <p class="text-muted-foreground">{errorMessage(props.error)}</p>
+      <Button onClick={() => props.reset()}>Riprova</Button>
+    </main>
+  );
+}
+
+export default function App() {
+  return (
+    <Router>
+      {(props) => (
+        <>
+          <Title>Cinefilo</Title>
+          <header class="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
+            <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+              <a href="/" class="text-lg font-semibold tracking-tight">
+                🎬 Cinefilo
+              </a>
+              <div class="ms-auto">
+                <Errored fallback={null}>
+                  <Loading fallback={null}>
+                    <UserMenu />
+                  </Loading>
+                </Errored>
+              </div>
+            </div>
+          </header>
+          <Errored fallback={(err, reset) => <PageError error={err} reset={reset} />}>
+            <Loading
+              fallback={
+                <div class="flex justify-center py-24">
+                  <Spinner class="size-6" />
+                </div>
+              }
+            >
+              {props.children}
+            </Loading>
+          </Errored>
+          <Toaster />
+        </>
+      )}
+    </Router>
+  );
+}

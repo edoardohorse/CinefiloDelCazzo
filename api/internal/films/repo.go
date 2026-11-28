@@ -1,0 +1,167 @@
+package films
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Repo struct{ db *pgxpool.Pool }
+
+func NewRepo(db *pgxpool.Pool) *Repo { return &Repo{db: db} }
+
+// sortColumns whitelists sortable columns; values are interpolated into SQL.
+var sortColumns = map[string]string{
+	"name":         "lower(name)",
+	"release_date": "release_date",
+	"created_at":   "created_at",
+}
+
+const cols = `id, name, description, type, release_date, end_date, links, seen,
+	thumbnail IS NOT NULL, created_at, updated_at`
+
+func scan(row pgx.Row) (Film, error) {
+	var (
+		f        Film
+		rel, end *time.Time
+		hasThumb bool
+	)
+	err := row.Scan(&f.ID, &f.Name, &f.Description, &f.Type, &rel, &end, &f.Links, &f.Seen,
+		&hasThumb, &f.CreatedAt, &f.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return f, ErrNotFound
+	}
+	if err != nil {
+		return f, err
+	}
+	if rel != nil {
+		f.ReleaseDate = &Date{*rel}
+	}
+	if end != nil {
+		f.EndDate = &Date{*end}
+	}
+	if f.Links == nil {
+		f.Links = []string{}
+	}
+	if hasThumb {
+		u := "/api/films/" + strconv.FormatInt(f.ID, 10) + "/thumbnail?v=" +
+			strconv.FormatInt(f.UpdatedAt.UnixMilli(), 10)
+		f.ThumbnailURL = &u
+	}
+	return f, nil
+}
+
+func mapErr(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		return ErrDuplicate
+	}
+	return err
+}
+
+func (r *Repo) List(ctx context.Context, owner string, s Sort) ([]Film, error) {
+	col, ok := sortColumns[s.Field]
+	if !ok {
+		col = sortColumns["name"]
+	}
+	dir := "ASC"
+	if s.Desc {
+		dir = "DESC"
+	}
+	q := fmt.Sprintf(`SELECT %s FROM films WHERE owner = $1 ORDER BY %s %s NULLS LAST, id`, cols, col, dir)
+	rows, err := r.db.Query(ctx, q, owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Film{}
+	for rows.Next() {
+		f, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repo) Get(ctx context.Context, owner string, id int64) (Film, error) {
+	return scan(r.db.QueryRow(ctx, `SELECT `+cols+` FROM films WHERE owner = $1 AND id = $2`, owner, id))
+}
+
+func linksOrEmpty(l []string) []string {
+	if l == nil {
+		return []string{}
+	}
+	return l
+}
+
+func (r *Repo) Create(ctx context.Context, owner string, in Input) (Film, error) {
+	var mime *string
+	if in.Thumbnail != nil {
+		mime = &in.ThumbnailMIME
+	}
+	f, err := scan(r.db.QueryRow(ctx, `
+		INSERT INTO films (owner, name, description, type, release_date, end_date, links, seen, thumbnail, thumbnail_mime)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		RETURNING `+cols,
+		owner, in.Name, in.Description, in.Type, in.ReleaseDate, in.EndDate, linksOrEmpty(in.Links), in.Seen,
+		in.Thumbnail, mime))
+	return f, mapErr(err)
+}
+
+func (r *Repo) Update(ctx context.Context, owner string, id int64, in Input) (Film, error) {
+	var mime *string
+	if in.Thumbnail != nil {
+		mime = &in.ThumbnailMIME
+	}
+	f, err := scan(r.db.QueryRow(ctx, `
+		UPDATE films SET
+			name = $3, description = $4, type = $5, release_date = $6, end_date = $7, links = $8, seen = $9,
+			thumbnail      = CASE WHEN $12 THEN NULL WHEN $10::bytea IS NOT NULL THEN $10 ELSE thumbnail END,
+			thumbnail_mime = CASE WHEN $12 THEN NULL WHEN $10::bytea IS NOT NULL THEN $11 ELSE thumbnail_mime END,
+			updated_at = now()
+		WHERE owner = $1 AND id = $2
+		RETURNING `+cols,
+		owner, id, in.Name, in.Description, in.Type, in.ReleaseDate, in.EndDate, linksOrEmpty(in.Links), in.Seen,
+		in.Thumbnail, mime, in.RemoveThumbnail))
+	return f, mapErr(err)
+}
+
+func (r *Repo) SetSeen(ctx context.Context, owner string, id int64, seen bool) (Film, error) {
+	return scan(r.db.QueryRow(ctx,
+		`UPDATE films SET seen = $3, updated_at = now() WHERE owner = $1 AND id = $2 RETURNING `+cols,
+		owner, id, seen))
+}
+
+func (r *Repo) Delete(ctx context.Context, owner string, id int64) error {
+	tag, err := r.db.Exec(ctx, `DELETE FROM films WHERE owner = $1 AND id = $2`, owner, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *Repo) Thumbnail(ctx context.Context, owner string, id int64) (Thumbnail, error) {
+	var t Thumbnail
+	var mime *string
+	err := r.db.QueryRow(ctx,
+		`SELECT thumbnail, thumbnail_mime, updated_at FROM films WHERE owner = $1 AND id = $2`, owner, id).
+		Scan(&t.Data, &mime, &t.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && t.Data == nil) {
+		return t, ErrNotFound
+	}
+	if mime != nil {
+		t.MIME = *mime
+	}
+	return t, err
+}

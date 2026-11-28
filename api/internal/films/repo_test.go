@@ -1,0 +1,70 @@
+package films_test
+
+import (
+	"context"
+	"os"
+	"testing"
+
+	"github.com/cinefilodelcazzo/api/internal"
+	"github.com/cinefilodelcazzo/api/internal/films"
+)
+
+// Runs only when TEST_DATABASE_URL points to a disposable database.
+func TestRepoIntegration(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := internal.OpenDB(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(ctx, "TRUNCATE films RESTART IDENTITY"); err != nil {
+		t.Fatal(err)
+	}
+	r := films.NewRepo(pool)
+
+	png := []byte("\x89PNG\r\n\x1a\n")
+	a, err := r.Create(ctx, "alice", films.Input{Name: "Zeta", Type: films.TypeFilm, Thumbnail: png, ThumbnailMIME: "image/png"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.ThumbnailURL == nil {
+		t.Fatal("expected thumbnail url")
+	}
+	if _, err := r.Create(ctx, "alice", films.Input{Name: "alpha", Type: films.TypeAnime, Links: []string{"x"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Create(ctx, "alice", films.Input{Name: "Zeta", Type: films.TypeFilm}); err != films.ErrDuplicate {
+		t.Fatalf("want ErrDuplicate, got %v", err)
+	}
+	if _, err := r.Create(ctx, "bob", films.Input{Name: "Zeta", Type: films.TypeFilm}); err != nil {
+		t.Fatalf("same name for another owner must be allowed: %v", err)
+	}
+
+	list, _ := r.List(ctx, "alice", films.Sort{Field: "name"})
+	if len(list) != 2 || list[0].Name != "alpha" {
+		t.Fatalf("sort by name (case-insensitive) failed: %+v", list)
+	}
+	if _, err := r.Get(ctx, "bob", a.ID); err != films.ErrNotFound {
+		t.Fatalf("bob must not see alice's film, got %v", err)
+	}
+
+	// Update without a new image keeps the thumbnail.
+	u, err := r.Update(ctx, "alice", a.ID, films.Input{Name: "Zeta 2", Type: films.TypeFilm, Seen: true})
+	if err != nil || u.ThumbnailURL == nil || !u.Seen {
+		t.Fatalf("update keep thumb: %+v %v", u, err)
+	}
+	u, _ = r.Update(ctx, "alice", a.ID, films.Input{Name: "Zeta 2", Type: films.TypeFilm, RemoveThumbnail: true})
+	if u.ThumbnailURL != nil {
+		t.Fatal("thumbnail should be removed")
+	}
+	if err := r.Delete(ctx, "bob", a.ID); err != films.ErrNotFound {
+		t.Fatalf("bob delete: %v", err)
+	}
+	if err := r.Delete(ctx, "alice", a.ID); err != nil {
+		t.Fatal(err)
+	}
+}

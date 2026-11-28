@@ -1,0 +1,261 @@
+package internal
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/cinefilodelcazzo/api/internal/films"
+)
+
+// memStore is an in-memory films.Store keyed by owner.
+type memStore struct {
+	mu     sync.Mutex
+	next   int64
+	owners map[int64]string
+	films  map[int64]films.Film
+	thumbs map[int64]films.Thumbnail
+}
+
+func newMem() *memStore {
+	return &memStore{owners: map[int64]string{}, films: map[int64]films.Film{}, thumbs: map[int64]films.Thumbnail{}}
+}
+
+func (m *memStore) List(_ context.Context, owner string, _ films.Sort) ([]films.Film, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := []films.Film{}
+	for id, f := range m.films {
+		if m.owners[id] == owner {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
+func (m *memStore) Get(_ context.Context, owner string, id int64) (films.Film, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.owners[id] != owner {
+		return films.Film{}, films.ErrNotFound
+	}
+	return m.films[id], nil
+}
+
+func (m *memStore) Create(_ context.Context, owner string, in films.Input) (films.Film, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id, f := range m.films {
+		if m.owners[id] == owner && f.Name == in.Name {
+			return films.Film{}, films.ErrDuplicate
+		}
+	}
+	m.next++
+	f := films.Film{ID: m.next, Name: in.Name, Type: in.Type, Links: in.Links, Seen: in.Seen, UpdatedAt: time.Now()}
+	m.owners[f.ID], m.films[f.ID] = owner, f
+	if in.Thumbnail != nil {
+		m.thumbs[f.ID] = films.Thumbnail{Data: in.Thumbnail, MIME: in.ThumbnailMIME, UpdatedAt: f.UpdatedAt}
+	}
+	return f, nil
+}
+
+func (m *memStore) Update(_ context.Context, owner string, id int64, in films.Input) (films.Film, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.owners[id] != owner {
+		return films.Film{}, films.ErrNotFound
+	}
+	f := m.films[id]
+	f.Name, f.Type, f.Seen = in.Name, in.Type, in.Seen
+	m.films[id] = f
+	return f, nil
+}
+
+func (m *memStore) SetSeen(_ context.Context, owner string, id int64, seen bool) (films.Film, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.owners[id] != owner {
+		return films.Film{}, films.ErrNotFound
+	}
+	f := m.films[id]
+	f.Seen = seen
+	m.films[id] = f
+	return f, nil
+}
+
+func (m *memStore) Delete(_ context.Context, owner string, id int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.owners[id] != owner {
+		return films.ErrNotFound
+	}
+	delete(m.films, id)
+	delete(m.owners, id)
+	return nil
+}
+
+func (m *memStore) Thumbnail(_ context.Context, owner string, id int64) (films.Thumbnail, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.thumbs[id]
+	if m.owners[id] != owner || !ok {
+		return t, films.ErrNotFound
+	}
+	return t, nil
+}
+
+var loopback = []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}
+
+// pngHeader is enough for http.DetectContentType to report image/png.
+var pngHeader = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+
+func do(t *testing.T, h http.Handler, method, path, user string, body *bytes.Buffer, ctype string) *httptest.ResponseRecorder {
+	t.Helper()
+	if body == nil {
+		body = &bytes.Buffer{}
+	}
+	req := httptest.NewRequest(method, path, body)
+	req.RemoteAddr = "127.0.0.1:5555"
+	if user != "" {
+		req.Header.Set("Remote-User", user)
+	}
+	if ctype != "" {
+		req.Header.Set("Content-Type", ctype)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func filmForm(t *testing.T, name string, thumb []byte) (*bytes.Buffer, string) {
+	t.Helper()
+	var b bytes.Buffer
+	w := multipart.NewWriter(&b)
+	_ = w.WriteField("name", name)
+	_ = w.WriteField("type", "anime")
+	_ = w.WriteField("releaseDate", "2024-05-01")
+	_ = w.WriteField("links", "https://a.example")
+	_ = w.WriteField("links", "https://b.example")
+	if thumb != nil {
+		fw, _ := w.CreateFormFile("thumbnail", "c.png")
+		_, _ = fw.Write(thumb)
+	}
+	_ = w.Close()
+	return &b, w.FormDataContentType()
+}
+
+func TestAuthRequired(t *testing.T) {
+	h := NewRouter(newMem(), loopback, "")
+	if rec := do(t, h, "GET", "/api/films", "", nil, ""); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("no header: got %d", rec.Code)
+	}
+	if rec := do(t, h, "GET", "/api/healthz", "", nil, ""); rec.Code != http.StatusOK {
+		t.Fatalf("healthz: got %d", rec.Code)
+	}
+}
+
+func TestUntrustedProxyRejected(t *testing.T) {
+	h := NewRouter(newMem(), loopback, "")
+	req := httptest.NewRequest("GET", "/api/films", nil)
+	req.RemoteAddr = "10.9.9.9:1234"
+	req.Header.Set("Remote-User", "mallory")
+	req.Header.Set("X-Forwarded-For", "127.0.0.1")
+	req.Header.Set("X-Real-IP", "127.0.0.1")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("spoofed header from untrusted source: got %d", rec.Code)
+	}
+}
+
+func TestCRUDAndIsolation(t *testing.T) {
+	h := NewRouter(newMem(), loopback, "")
+
+	body, ct := filmForm(t, "Lupin", pngHeader)
+	rec := do(t, h, "POST", "/api/films", "alice", body, ct)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	var f films.Film
+	_ = json.Unmarshal(rec.Body.Bytes(), &f)
+	if f.Type != films.TypeAnime || len(f.Links) != 2 {
+		t.Fatalf("unexpected film: %+v", f)
+	}
+
+	body, ct = filmForm(t, "Lupin", nil)
+	if rec := do(t, h, "POST", "/api/films", "alice", body, ct); rec.Code != http.StatusConflict {
+		t.Fatalf("duplicate: got %d", rec.Code)
+	}
+
+	path := "/api/films/1"
+	if rec := do(t, h, "GET", path, "bob", nil, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("bob reading alice's film: got %d", rec.Code)
+	}
+	if rec := do(t, h, "DELETE", path, "bob", nil, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("bob deleting alice's film: got %d", rec.Code)
+	}
+	rec = do(t, h, "GET", "/api/films", "bob", nil, "")
+	if rec.Body.String() != "[]\n" {
+		t.Fatalf("bob list should be empty, got %s", rec.Body)
+	}
+
+	rec = do(t, h, "GET", path+"/thumbnail", "alice", nil, "")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("thumbnail: %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	etag := rec.Header().Get("ETag")
+	req := httptest.NewRequest("GET", path+"/thumbnail", nil)
+	req.RemoteAddr = "127.0.0.1:1"
+	req.Header.Set("Remote-User", "alice")
+	req.Header.Set("If-None-Match", etag)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotModified {
+		t.Fatalf("etag revalidation: got %d", rec.Code)
+	}
+
+	rec = do(t, h, "PATCH", path+"/seen", "alice", bytes.NewBufferString(`{"seen":true}`), "application/json")
+	_ = json.Unmarshal(rec.Body.Bytes(), &f)
+	if rec.Code != http.StatusOK || !f.Seen {
+		t.Fatalf("seen: %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := do(t, h, "DELETE", path, "alice", nil, ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete: got %d", rec.Code)
+	}
+}
+
+func TestValidation(t *testing.T) {
+	h := NewRouter(newMem(), loopback, "")
+	cases := map[string]func(*multipart.Writer){
+		"missing name": func(w *multipart.Writer) {},
+		"bad type":     func(w *multipart.Writer) { _ = w.WriteField("name", "x"); _ = w.WriteField("type", "series") },
+		"bad date":     func(w *multipart.Writer) { _ = w.WriteField("name", "x"); _ = w.WriteField("releaseDate", "01/02/2024") },
+		"bad image": func(w *multipart.Writer) {
+			_ = w.WriteField("name", "x")
+			fw, _ := w.CreateFormFile("thumbnail", "a.txt")
+			_, _ = fw.Write([]byte("hello, not an image"))
+		},
+	}
+	for name, fill := range cases {
+		t.Run(name, func(t *testing.T) {
+			var b bytes.Buffer
+			w := multipart.NewWriter(&b)
+			fill(w)
+			_ = w.Close()
+			if rec := do(t, h, "POST", "/api/films", "alice", &b, w.FormDataContentType()); rec.Code != http.StatusBadRequest {
+				t.Fatalf("got %d %s", rec.Code, rec.Body)
+			}
+		})
+	}
+	if rec := do(t, h, "GET", "/api/films?sort=password", "alice", nil, ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("bad sort: got %d", rec.Code)
+	}
+}

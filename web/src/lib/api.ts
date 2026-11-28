@@ -1,0 +1,85 @@
+import { query, revalidate } from '@solidjs/router';
+import ky, { isHTTPError } from 'ky';
+
+export type FilmType = 'film' | 'anime';
+
+export interface Film {
+  id: number;
+  name: string;
+  description: string | null;
+  type: FilmType;
+  releaseDate: string | null;
+  endDate: string | null;
+  links: string[];
+  seen: boolean;
+  thumbnailUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface User {
+  username: string;
+  email: string;
+  name: string;
+}
+
+export type SortField = 'name' | 'release_date' | 'created_at';
+export type SortOrder = 'asc' | 'desc';
+
+const api = ky.create({
+  prefix: '/api/',
+  hooks: {
+    afterResponse: [
+      ({ response }) => {
+        // Authelia session expired: reload so the proxy redirects to the login portal.
+        if (response.status === 401) window.location.reload();
+      },
+    ],
+  },
+});
+
+/** Turns any ky error into a readable message for toasts and form errors. */
+export function errorMessage(err: unknown): string {
+  if (isHTTPError(err)) {
+    const data = err.data as { error?: string } | undefined;
+    return data?.error ?? `Errore ${err.response.status}`;
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
+export const getMe = query(() => api.get('me').json<User>(), 'me');
+
+export const getFilms = query(
+  (sort: SortField, order: SortOrder) =>
+    api.get('films', { searchParams: { sort, order } }).json<Film[]>(),
+  'films',
+);
+
+export const getFilm = query((id: string) => api.get(`films/${id}`).json<Film>(), 'film');
+
+function refreshFilms() {
+  return revalidate([getFilms.key, getFilm.key]);
+}
+
+export async function createFilm(body: FormData) {
+  const film = await api.post('films', { body }).json<Film>();
+  await refreshFilms();
+  return film;
+}
+
+export async function updateFilm(id: number, body: FormData) {
+  const film = await api.put(`films/${id}`, { body }).json<Film>();
+  await refreshFilms();
+  return film;
+}
+
+export async function setSeen(id: number, seen: boolean) {
+  const film = await api.patch(`films/${id}/seen`, { json: { seen } }).json<Film>();
+  await refreshFilms();
+  return film;
+}
+
+export async function deleteFilm(id: number) {
+  await api.delete(`films/${id}`);
+  await refreshFilms();
+}
