@@ -12,11 +12,16 @@ GO_RUN   := docker run --rm -v $(CURDIR)/api:/src -w /src -v cinefilo-gomod:/go/
 DEV_DB   := postgres://cinefilo:cinefilo@localhost:5432/cinefilo?sslmode=disable
 TEST_DB  := postgres://cinefilo:cinefilo@localhost:5432/cinefilo_test?sslmode=disable
 VERSION  := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# Remote deploy (make deploy): the VM is too small to build, so the image is built here.
+DEPLOY_HOST ?= $(shell grep -s '^DEPLOY_HOST=' .env | cut -d= -f2-)
+DEPLOY_DIR  ?= $(or $(shell grep -s '^DEPLOY_DIR=' .env | cut -d= -f2-),CinefiloDelCazzo)
+BASE_PATH   := $(or $(shell grep -s '^PUBLIC_BASE_PATH=' .env | cut -d= -f2-),/cinefilodelcazzo)
+IMAGE       := cinefilo:$(VERSION)
 # Go API container for local dev, shared by dev-api and dev.
 API_RUN  = $(GO_RUN) --name cinefilo-dev-api -e DATABASE_URL="$(DEV_DB)" -e TRUSTED_PROXY=127.0.0.1/32 \
 	-e TMDB_API_TOKEN="$$(grep -s '^TMDB_API_TOKEN=' .env | cut -d= -f2-)"
 
-.PHONY: help env install prod-up prod-down prod-logs prod-update db dev dev-api dev-web test test-api test-web lint clean
+.PHONY: help env install prod-up prod-down prod-logs prod-update prod-build deploy db dev dev-api dev-web test test-api test-web lint clean
 
 help: ## Show this help
 	@echo "Usage: make <target>"
@@ -44,6 +49,15 @@ prod-logs: ## Follow the app logs
 prod-update: ## git pull, rebuild the image and restart
 	git pull --ff-only
 	$(MAKE) --no-print-directory prod-up
+
+prod-build: ## Build the production image locally (cinefilo:<version>)
+	docker build --build-arg CINEFILO_BASE=$(BASE_PATH)/ --build-arg CINEFILO_VERSION=$(VERSION) -t $(IMAGE) .
+
+deploy: prod-build ## Build here, copy the image to DEPLOY_HOST over ssh and restart it there
+	@test -n "$(DEPLOY_HOST)" || { echo "set DEPLOY_HOST (user@host) in .env or on the command line"; exit 1; }
+	@case "$(VERSION)" in *-dirty) echo "warning: deploying uncommitted changes ($(VERSION))";; esac
+	docker save $(IMAGE) | gzip | ssh $(DEPLOY_HOST) 'gunzip | docker load'
+	ssh $(DEPLOY_HOST) 'cd $(DEPLOY_DIR) && git pull --ff-only && CINEFILO_VERSION=$(VERSION) docker compose up -d --no-build --wait'
 
 # --- Development ---
 

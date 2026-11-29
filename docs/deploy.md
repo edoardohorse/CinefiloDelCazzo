@@ -28,6 +28,22 @@ per entrare in CinefiloDelCazzo un utente deve stare nel gruppo **cinefilo**.
 
 ## Aggiornamento
 
+Dal PC (consigliato: la VM ha poca RAM e la build lì è lentissima):
+
+```sh
+git push --follow-tags                # la VM fa git pull per docker-compose.yml
+make deploy DEPLOY_HOST=utente@vm     # o DEPLOY_HOST nel .env locale
+```
+
+`make deploy` costruisce l'immagine `cinefilo:<versione>` in locale (versione da
+`git describe`, vedi i tag in `status.md`), la copia sulla VM con
+`docker save | ssh docker load`, poi lì fa `git pull` e riavvia con `--no-build`.
+Sulla VM servono solo il checkout del repo (in `DEPLOY_DIR`, default
+`~/CinefiloDelCazzo`) e il suo `.env`. PC e VM sono entrambi x86_64: con una VM
+ARM servirebbe `docker build --platform linux/arm64`.
+
+In alternativa, direttamente sulla VM:
+
 ```sh
 make prod-update    # git pull, nuova immagine, riavvio
 ```
