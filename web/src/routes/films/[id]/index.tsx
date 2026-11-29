@@ -65,7 +65,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
       <header class="mt-4 flex items-start gap-3">
         <div class="flex min-w-0 flex-1 flex-col gap-3">
           <h1
-            class="text-3xl font-semibold tracking-tight"
+            class="select-text text-3xl font-semibold tracking-tight"
             style={{ 'view-transition-name': vtName.title(film().id) }}
           >
             {film().name}
@@ -119,7 +119,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
         </div>
         <div class="flex flex-col gap-4">
           <Show when={film().description}>
-            {(desc) => <p class="whitespace-pre-line leading-relaxed">{desc()}</p>}
+            {(desc) => <p class="select-text whitespace-pre-line leading-relaxed">{desc()}</p>}
           </Show>
           <Show when={film().releaseDate}>
             {(d) => (
@@ -136,7 +136,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
             </p>
           </Show>
           <Show when={film().links.length > 0}>
-            <ul class="flex flex-wrap gap-2">
+            <ul class="flex select-text flex-wrap gap-2">
               <For each={film().links}>
                 {(link) => (
                   <li>

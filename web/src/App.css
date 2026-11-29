@@ -17,3 +17,18 @@
 header {
   view-transition-name: app-header;
 }
+
+/* CDC-07: the UI is not selectable (no accidental highlights on taps and drags).
+   Text worth copying opts back in with `select-text`: film titles, descriptions, links. */
+@layer base {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input,
+  textarea,
+  [contenteditable] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}

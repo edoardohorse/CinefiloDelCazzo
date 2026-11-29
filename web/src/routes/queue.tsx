@@ -100,7 +100,7 @@ export default function Queue() {
                             {(src) => <img src={src()} alt="" class="size-full object-cover" loading="lazy" />}
                           </Show>
                         </div>
-                        <a href={paths.films(film.id)} class="me-auto line-clamp-2 font-medium hover:underline">
+                        <a href={paths.films(film.id)} class="me-auto line-clamp-2 select-text font-medium hover:underline">
                           {film.name}
                         </a>
                         <Button

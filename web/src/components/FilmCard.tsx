@@ -16,7 +16,7 @@ export default function FilmCard(props: { film: Film; onToggleSeen: (film: Film)
         <Show
           when={props.film.thumbnailUrl}
           fallback={
-            <div class="flex size-full items-center justify-center p-4 text-center text-lg font-semibold text-muted-foreground">
+            <div class="flex size-full select-text items-center justify-center p-4 text-center text-lg font-semibold text-muted-foreground">
               {props.film.name}
             </div>
           }
@@ -25,7 +25,7 @@ export default function FilmCard(props: { film: Film; onToggleSeen: (film: Film)
         </Show>
       </a>
       <div class="flex flex-1 flex-col gap-2 p-3">
-        <a href={paths.films(props.film.id)} class="line-clamp-2 font-medium leading-snug hover:underline" style={{ 'view-transition-name': vtName.title(props.film.id) }}>
+        <a href={paths.films(props.film.id)} class="line-clamp-2 select-text font-medium leading-snug hover:underline" style={{ 'view-transition-name': vtName.title(props.film.id) }}>
           {props.film.name}
         </a>
         <div class="mt-auto flex flex-wrap items-center gap-1.5">
