@@ -13,7 +13,7 @@ export default function NewFilm() {
     try {
       const film = await createFilm(toRequestBody(form));
       toast.success('Film aggiunto', { description: film.name });
-      navigate(paths.films(film.id));
+      navigate(paths.films(film.slug));
     } catch (err) {
       throw new Error(errorMessage(err));
     }

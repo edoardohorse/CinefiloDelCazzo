@@ -23,6 +23,8 @@ export const PLATFORMS = [
 export interface Film {
   id: number;
   name: string;
+  /** URL key from the title (CDC-13); page links use it, mutations use `id`. */
+  slug: string;
   description: string | null;
   type: FilmType;
   releaseDate: string | null;
@@ -83,7 +85,8 @@ export const getFilms = query(
   'films',
 );
 
-export const getFilm = query((id: string) => api.get(`films/${id}`).json<Film>(), 'film');
+/** `ref` is the slug from the URL (an old slug or a numeric id also resolve). */
+export const getFilm = query((ref: string) => api.get(`films/${ref}`).json<Film>(), 'film');
 
 function refreshFilms() {
   return revalidate([getFilms.key, getFilm.key]);

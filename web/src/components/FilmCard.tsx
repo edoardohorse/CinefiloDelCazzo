@@ -12,7 +12,7 @@ export function year(date: string | null) {
 export default function FilmCard(props: { film: Film; onToggleSeen: (film: Film) => void }) {
   return (
     <article class="group relative flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground transition-shadow hover:shadow-md">
-      <a href={paths.films(props.film.id)} class="block aspect-[2/3] bg-muted" aria-label={props.film.name}>
+      <a href={paths.films(props.film.slug)} class="block aspect-[2/3] bg-muted" aria-label={props.film.name}>
         <Show
           when={props.film.thumbnailUrl}
           fallback={
@@ -25,7 +25,7 @@ export default function FilmCard(props: { film: Film; onToggleSeen: (film: Film)
         </Show>
       </a>
       <div class="flex flex-1 flex-col gap-2 p-3">
-        <a href={paths.films(props.film.id)} class="line-clamp-2 select-text font-medium leading-snug hover:underline" style={{ 'view-transition-name': vtName.title(props.film.id) }}>
+        <a href={paths.films(props.film.slug)} class="line-clamp-2 select-text font-medium leading-snug hover:underline" style={{ 'view-transition-name': vtName.title(props.film.id) }}>
           {props.film.name}
         </a>
         <div class="mt-auto flex flex-wrap items-center gap-1.5">

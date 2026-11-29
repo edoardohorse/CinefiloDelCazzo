@@ -21,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { toast } from '~/components/ui/toast';
 import { deleteFilm, errorMessage, getFilm, setSeen, TYPE_LABELS } from '~/lib/api';
 import { vtName } from '~/lib/viewTransition';
+import { useCanonicalSlug } from '~/lib/canonical';
 import { paths } from '~/router';
 
 export const route = defineFileRoute('/films/:id', {
@@ -33,6 +34,7 @@ const formatDate = (d: string) => dateFmt.format(new Date(`${d}T00:00:00`));
 export default function FilmDetail(props: RouteProps<typeof route>) {
   const navigate = useNavigate();
   const film = createMemo(() => getFilm(props.params.id));
+  useCanonicalSlug(() => props.params.id, () => film().slug, (s) => `${paths.films(s)}`);
   const [confirmOpen, setConfirmOpen] = createSignal(false);
 
   async function remove() {
@@ -95,7 +97,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
             <DropdownMenuItem onSelect={() => toggleSeen()}>
               {film().seen ? 'Segna da vedere' : 'Segna come visto'}
             </DropdownMenuItem>
-            <DropdownMenuItem render={(p) => <a {...p} href={paths.films(film().id).edit()} />}>Modifica</DropdownMenuItem>
+            <DropdownMenuItem render={(p) => <a {...p} href={paths.films(film().slug).edit()} />}>Modifica</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => setConfirmOpen(true)}>
               Elimina

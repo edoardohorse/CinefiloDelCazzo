@@ -31,7 +31,7 @@ var sortColumns = map[string]string{
 	"queue":        "queue_pos",
 }
 
-const cols = `id, name, description, type, release_date, end_date, links, seen,
+const cols = `id, name, COALESCE(slug, ''), description, type, release_date, end_date, links, seen,
 	in_library, platforms, tmdb_id, tmdb_type, queue_pos, thumbnail IS NOT NULL, created_at, updated_at`
 
 func (r *Repo) scan(row pgx.Row) (Film, error) {
@@ -40,7 +40,7 @@ func (r *Repo) scan(row pgx.Row) (Film, error) {
 		rel, end *time.Time
 		hasThumb bool
 	)
-	err := row.Scan(&f.ID, &f.Name, &f.Description, &f.Type, &rel, &end, &f.Links, &f.Seen,
+	err := row.Scan(&f.ID, &f.Name, &f.Slug, &f.Description, &f.Type, &rel, &end, &f.Links, &f.Seen,
 		&f.InLibrary, &f.Platforms, &f.TMDBID, &f.TMDBType, &f.QueuePos, &hasThumb, &f.CreatedAt, &f.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return f, ErrNotFound
@@ -114,6 +114,114 @@ func (r *Repo) Get(ctx context.Context, owner string, id int64) (Film, error) {
 	return r.scan(r.db.QueryRow(ctx, `SELECT `+cols+` FROM films WHERE owner = $1 AND id = $2`, owner, id))
 }
 
+// GetByRef finds a film by its current slug, then by a slug it had before a rename,
+// then by numeric id (URLs from before CDC-13).
+func (r *Repo) GetByRef(ctx context.Context, owner, ref string) (Film, error) {
+	f, err := r.scan(r.db.QueryRow(ctx, `
+		SELECT `+cols+` FROM films
+		WHERE owner = $1 AND (slug = $2 OR id = (SELECT film_id FROM film_slug_aliases WHERE owner = $1 AND slug = $2))
+		ORDER BY (slug IS NOT DISTINCT FROM $2) DESC LIMIT 1`, owner, ref))
+	if errors.Is(err, ErrNotFound) {
+		if id, convErr := strconv.ParseInt(ref, 10, 64); convErr == nil && id > 0 {
+			return r.Get(ctx, owner, id)
+		}
+	}
+	return f, err
+}
+
+// slugFor picks a free slug for name among the owner's other films (id 0 for a new one).
+// cur is the film's current slug: it is kept while it still derives from the same title.
+func slugFor(ctx context.Context, tx pgx.Tx, owner, name string, id int64, cur string) (string, error) {
+	base := Slugify(name)
+	if cur == base || (strings.HasPrefix(cur, base+"-") && isDigits(cur[len(base)+1:])) {
+		return cur, nil
+	}
+	rows, err := tx.Query(ctx,
+		`SELECT slug FROM films WHERE owner = $1 AND id <> $2 AND (slug = $3 OR slug LIKE $3 || '-%')`, owner, id, base)
+	if err != nil {
+		return "", err
+	}
+	used, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return "", err
+	}
+	taken := make(map[string]bool, len(used))
+	for _, s := range used {
+		taken[s] = true
+	}
+	return freeSlug(base, taken), nil
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// setSlug gives film id the slug for name, remembering the old one as an alias.
+func setSlug(ctx context.Context, tx pgx.Tx, owner string, id int64, name string) error {
+	var cur *string
+	if err := tx.QueryRow(ctx, `SELECT slug FROM films WHERE owner = $1 AND id = $2 FOR UPDATE`, owner, id).Scan(&cur); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	old := ""
+	if cur != nil {
+		old = *cur
+	}
+	slug, err := slugFor(ctx, tx, owner, name, id, old)
+	if err != nil || slug == old {
+		return err
+	}
+	if old != "" {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO film_slug_aliases (owner, slug, film_id) VALUES ($1, $2, $3)
+			ON CONFLICT (owner, slug) DO UPDATE SET film_id = EXCLUDED.film_id`, owner, old, id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM film_slug_aliases WHERE owner = $1 AND slug = $2`, owner, slug); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE films SET slug = $3 WHERE owner = $1 AND id = $2`, owner, id, slug)
+	return mapErr(err)
+}
+
+// BackfillSlugs gives a slug to films created before CDC-13; run once at startup.
+func (r *Repo) BackfillSlugs(ctx context.Context) (int, error) {
+	rows, err := r.db.Query(ctx, `SELECT id, owner, name FROM films WHERE slug IS NULL ORDER BY id`)
+	if err != nil {
+		return 0, err
+	}
+	type todo struct {
+		id          int64
+		owner, name string
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (todo, error) {
+		var t todo
+		return t, row.Scan(&t.id, &t.owner, &t.name)
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, t := range list {
+		if err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+			return setSlug(ctx, tx, t.owner, t.id, t.name)
+		}); err != nil {
+			return 0, fmt.Errorf("slug for film %d: %w", t.id, err)
+		}
+	}
+	return len(list), nil
+}
+
 func linksOrEmpty(l []string) []string {
 	if l == nil {
 		return []string{}
@@ -126,12 +234,20 @@ func (r *Repo) Create(ctx context.Context, owner string, in Input) (Film, error)
 	if in.Thumbnail != nil {
 		mime = &in.ThumbnailMIME
 	}
-	f, err := r.scan(r.db.QueryRow(ctx, `
-		INSERT INTO films (owner, name, description, type, release_date, end_date, links, seen, thumbnail, thumbnail_mime, in_library, platforms, tmdb_id, tmdb_type)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-		RETURNING `+cols,
-		owner, in.Name, in.Description, in.Type, in.ReleaseDate, in.EndDate, linksOrEmpty(in.Links), in.Seen,
-		in.Thumbnail, mime, in.InLibrary, linksOrEmpty(in.Platforms), in.TMDBID, in.TMDBType))
+	var f Film
+	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		slug, err := slugFor(ctx, tx, owner, in.Name, 0, "")
+		if err != nil {
+			return err
+		}
+		f, err = r.scan(tx.QueryRow(ctx, `
+			INSERT INTO films (owner, name, slug, description, type, release_date, end_date, links, seen, thumbnail, thumbnail_mime, in_library, platforms, tmdb_id, tmdb_type)
+			VALUES ($1, $2, $15, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			RETURNING `+cols,
+			owner, in.Name, in.Description, in.Type, in.ReleaseDate, in.EndDate, linksOrEmpty(in.Links), in.Seen,
+			in.Thumbnail, mime, in.InLibrary, linksOrEmpty(in.Platforms), in.TMDBID, in.TMDBType, slug))
+		return err
+	})
 	return f, mapErr(err)
 }
 
@@ -140,7 +256,13 @@ func (r *Repo) Update(ctx context.Context, owner string, id int64, in Input) (Fi
 	if in.Thumbnail != nil {
 		mime = &in.ThumbnailMIME
 	}
-	f, err := r.scan(r.db.QueryRow(ctx, `
+	var f Film
+	err := pgx.BeginFunc(ctx, r.db, func(tx pgx.Tx) error {
+		if err := setSlug(ctx, tx, owner, id, in.Name); err != nil {
+			return err
+		}
+		var err error
+		f, err = r.scan(tx.QueryRow(ctx, `
 		UPDATE films SET
 			queue_pos = CASE WHEN $9 OR type <> $5 THEN NULL ELSE queue_pos END,
 			name = $3, description = $4, type = $5, release_date = $6, end_date = $7, links = $8, seen = $9,
@@ -150,9 +272,11 @@ func (r *Repo) Update(ctx context.Context, owner string, id int64, in Input) (Fi
 			updated_at = now()
 		WHERE owner = $1 AND id = $2
 		RETURNING `+cols,
-		owner, id, in.Name, in.Description, in.Type, in.ReleaseDate, in.EndDate, linksOrEmpty(in.Links), in.Seen,
-		in.Thumbnail, mime, in.RemoveThumbnail, in.InLibrary, linksOrEmpty(in.Platforms),
-		in.TMDBID, in.TMDBType))
+			owner, id, in.Name, in.Description, in.Type, in.ReleaseDate, in.EndDate, linksOrEmpty(in.Links), in.Seen,
+			in.Thumbnail, mime, in.RemoveThumbnail, in.InLibrary, linksOrEmpty(in.Platforms),
+			in.TMDBID, in.TMDBType))
+		return err
+	})
 	return f, mapErr(err)
 }
 

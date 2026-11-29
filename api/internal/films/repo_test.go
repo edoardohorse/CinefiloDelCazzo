@@ -3,6 +3,7 @@ package films_test
 import (
 	"context"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,7 @@ func newTestRepo(t *testing.T) (*films.Repo, context.Context) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(ctx, "TRUNCATE films RESTART IDENTITY"); err != nil {
+	if _, err := pool.Exec(ctx, "TRUNCATE films, film_slug_aliases RESTART IDENTITY"); err != nil {
 		t.Fatal(err)
 	}
 	return films.NewRepo(pool, "/cinefilodelcazzo"), ctx
@@ -176,5 +177,58 @@ func TestRepoListFilters(t *testing.T) {
 	}
 	if got := names(films.ListQuery{Upcoming: true, Q: "dune"}); got != "Dune Messiah" {
 		t.Fatalf("upcoming + title: %s", got)
+	}
+}
+
+func TestSlugs(t *testing.T) {
+	r, ctx := newTestRepo(t)
+	mk := func(owner, name string) films.Film {
+		t.Helper()
+		f, err := r.Create(ctx, owner, films.Input{Name: name, Type: films.TypeFilm})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	dune := mk("alice", "Dune")
+	dune2 := mk("alice", "Dune!")
+	other := mk("bob", "Dune")
+	if dune.Slug != "dune" || dune2.Slug != "dune-2" || other.Slug != "dune" {
+		t.Fatalf("slugs: %q %q %q", dune.Slug, dune2.Slug, other.Slug)
+	}
+	get := func(owner, ref string) (films.Film, error) { return r.GetByRef(ctx, owner, ref) }
+	if f, err := get("alice", "dune-2"); err != nil || f.ID != dune2.ID {
+		t.Fatalf("by slug: %v %v", f.ID, err)
+	}
+	if f, err := get("alice", strconv.FormatInt(dune.ID, 10)); err != nil || f.ID != dune.ID {
+		t.Fatalf("by numeric id: %v %v", f.ID, err)
+	}
+	if _, err := get("alice", strconv.FormatInt(other.ID, 10)); err != films.ErrNotFound {
+		t.Fatalf("another owner's id must be 404, got %v", err)
+	}
+
+	// Rename: new slug, the old one still resolves; renaming to the same title keeps it.
+	renamed, err := r.Update(ctx, "alice", dune.ID, films.Input{Name: "Dune - Parte uno", Type: films.TypeFilm})
+	if err != nil || renamed.Slug != "dune-parte-uno" {
+		t.Fatalf("rename: %q %v", renamed.Slug, err)
+	}
+	if f, err := get("alice", "dune"); err != nil || f.ID != dune.ID {
+		t.Fatalf("old slug must still resolve: %v %v", f.ID, err)
+	}
+	same, err := r.Update(ctx, "alice", dune2.ID, films.Input{Name: "Dune!", Type: films.TypeFilm})
+	if err != nil || same.Slug != "dune-2" {
+		t.Fatalf("unchanged title must keep its slug: %q %v", same.Slug, err)
+	}
+	// A new film can take a freed slug; it wins over the alias.
+	newDune := mk("alice", "Dune")
+	if f, err := get("alice", "dune"); newDune.Slug != "dune" || err != nil || f.ID != newDune.ID {
+		t.Fatalf("current slug must win over an alias: %q %v %v", newDune.Slug, f.ID, err)
+	}
+	// Deleting a film drops its aliases.
+	if err := r.Delete(ctx, "alice", renamed.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := get("alice", "dune-parte-uno"); err != films.ErrNotFound {
+		t.Fatalf("deleted film: %v", err)
 	}
 }

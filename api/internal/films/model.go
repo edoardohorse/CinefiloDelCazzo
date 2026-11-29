@@ -29,8 +29,10 @@ func (d Date) MarshalJSON() ([]byte, error) {
 }
 
 type Film struct {
-	ID          int64    `json:"id"`
-	Name        string   `json:"name"`
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Slug is the URL key from the title, unique per owner (CDC-13).
+	Slug        string   `json:"slug"`
 	Description *string  `json:"description"`
 	Type        Type     `json:"type"`
 	ReleaseDate *Date    `json:"releaseDate"`

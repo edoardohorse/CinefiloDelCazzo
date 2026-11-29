@@ -7,6 +7,7 @@ import FilmForm from '~/components/FilmForm';
 import { toast } from '~/components/ui/toast';
 import { errorMessage, getFilm, updateFilm } from '~/lib/api';
 import { toRequestBody } from '~/lib/schema';
+import { useCanonicalSlug } from '~/lib/canonical';
 import { paths } from '~/router';
 
 export const route = defineFileRoute('/films/:id/edit', {
@@ -16,13 +17,14 @@ export const route = defineFileRoute('/films/:id/edit', {
 export default function EditFilm(props: RouteProps<typeof route>) {
   const navigate = useNavigate();
   const film = createMemo(() => getFilm(props.params.id));
+  useCanonicalSlug(() => props.params.id, () => film().slug, (s) => `${paths.films(s).edit()}`);
 
   async function save(form: FormData, removeThumbnail: boolean) {
     try {
       const extra: Record<string, string> = removeThumbnail ? { removeThumbnail: 'true' } : {};
       const updated = await updateFilm(film().id, toRequestBody(form, extra));
       toast.success('Modifiche salvate');
-      navigate(paths.films(updated.id));
+      navigate(paths.films(updated.slug));
     } catch (err) {
       throw new Error(errorMessage(err));
     }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -37,6 +38,13 @@ func run() error {
 	}
 	defer pool.Close()
 
+	repo := films.NewRepo(pool, cfg.BasePath)
+	if n, err := repo.BackfillSlugs(ctx); err != nil {
+		return fmt.Errorf("backfill slugs: %w", err)
+	} else if n > 0 {
+		slog.Info("backfilled film slugs", "films", n)
+	}
+
 	lookup := tmdb.New(cfg.TMDBToken)
 	if !lookup.Configured() {
 		slog.Warn("TMDB_API_TOKEN not set: title autocomplete disabled")
@@ -46,7 +54,7 @@ func run() error {
 	}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           internal.NewRouter(films.NewRepo(pool, cfg.BasePath), lookup, cfg.TrustedProxies, cfg.DevUser),
+		Handler:           internal.NewRouter(repo, lookup, cfg.TrustedProxies, cfg.DevUser),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {

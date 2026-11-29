@@ -27,6 +27,8 @@ var allowedMIME = map[string]bool{"image/jpeg": true, "image/png": true, "image/
 type Store interface {
 	List(ctx context.Context, owner string, q ListQuery) ([]Film, error)
 	Get(ctx context.Context, owner string, id int64) (Film, error)
+	// GetByRef finds a film by slug, old slug or numeric id.
+	GetByRef(ctx context.Context, owner, ref string) (Film, error)
 	Create(ctx context.Context, owner string, in Input) (Film, error)
 	Update(ctx context.Context, owner string, id int64, in Input) (Film, error)
 	SetSeen(ctx context.Context, owner string, id int64, seen bool) (Film, error)
@@ -161,12 +163,9 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, list)
 }
 
+// get takes a slug (or an old slug, or a numeric id): the page URLs use slugs.
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseID(w, r)
-	if !ok {
-		return
-	}
-	f, err := h.store.Get(r.Context(), owner(r), id)
+	f, err := h.store.GetByRef(r.Context(), owner(r), chi.URLParam(r, "id"))
 	if err != nil {
 		h.fail(w, r, err)
 		return

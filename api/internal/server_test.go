@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -51,6 +52,23 @@ func (m *memStore) Get(_ context.Context, owner string, id int64) (films.Film, e
 	return m.films[id], nil
 }
 
+// GetByRef matches the slug (no collision handling in memory) or the numeric id.
+func (m *memStore) GetByRef(ctx context.Context, owner, ref string) (films.Film, error) {
+	m.mu.Lock()
+	for id, f := range m.films {
+		if m.owners[id] == owner && f.Slug == ref {
+			m.mu.Unlock()
+			return f, nil
+		}
+	}
+	m.mu.Unlock()
+	id, err := strconv.ParseInt(ref, 10, 64)
+	if err != nil {
+		return films.Film{}, films.ErrNotFound
+	}
+	return m.Get(ctx, owner, id)
+}
+
 func (m *memStore) Create(_ context.Context, owner string, in films.Input) (films.Film, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -60,7 +78,7 @@ func (m *memStore) Create(_ context.Context, owner string, in films.Input) (film
 		}
 	}
 	m.next++
-	f := films.Film{ID: m.next, Name: in.Name, Type: in.Type, Links: in.Links, Seen: in.Seen,
+	f := films.Film{ID: m.next, Name: in.Name, Slug: films.Slugify(in.Name), Type: in.Type, Links: in.Links, Seen: in.Seen,
 		InLibrary: in.InLibrary, Platforms: in.Platforms, TMDBID: in.TMDBID, TMDBType: in.TMDBType, UpdatedAt: time.Now()}
 	m.owners[f.ID], m.films[f.ID] = owner, f
 	if in.Thumbnail != nil {
@@ -76,7 +94,7 @@ func (m *memStore) Update(_ context.Context, owner string, id int64, in films.In
 		return films.Film{}, films.ErrNotFound
 	}
 	f := m.films[id]
-	f.Name, f.Type, f.Seen = in.Name, in.Type, in.Seen
+	f.Name, f.Slug, f.Type, f.Seen = in.Name, films.Slugify(in.Name), in.Type, in.Seen
 	m.films[id] = f
 	return f, nil
 }
@@ -232,6 +250,12 @@ func TestCRUDAndIsolation(t *testing.T) {
 		t.Fatalf("duplicate: got %d", rec.Code)
 	}
 
+	if rec := do(t, h, "GET", "/api/films/"+f.Slug, "alice", nil, ""); rec.Code != http.StatusOK || f.Slug == "" {
+		t.Fatalf("get by slug %q: %d", f.Slug, rec.Code)
+	}
+	if rec := do(t, h, "GET", "/api/films/"+f.Slug, "bob", nil, ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("bob reading alice's film by slug: got %d", rec.Code)
+	}
 	path := "/api/films/1"
 	if rec := do(t, h, "GET", path, "bob", nil, ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("bob reading alice's film: got %d", rec.Code)
