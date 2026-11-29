@@ -21,7 +21,7 @@ Versioni: ogni ticket appartiene a una release. Quando tutti i ticket di una ver
 | CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | v1.1.0 | FATTO |
 | CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | v1.2.0 | TODO |
 | CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | v1.0.0 | FATTO |
-| CDC-16 | Sblocco dell'account con l'impronta digitale (passkey) | infra, docs | v1.1.0 | TODO |
+| CDC-16 | Sblocco dell'account con l'impronta digitale (passkey) | infra, docs | v1.1.0 | IN CORSO |
 | CDC-17 | Ricerca TMDB anche nella modifica dei film esistenti | web | v1.1.0 | FATTO |
 
 ## CDC-01 · Rinomina in CinefiloDelCazzo
