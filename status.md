@@ -15,9 +15,10 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 | CDC-09 | Nome utente non visibile su mobile | web | FATTO |
 | CDC-10 | App installabile (PWA) senza barra del browser | web, api | TODO |
 | CDC-11 | "Da vedere" divisa in 3 tab: Film, Serie TV, Anime | web | FATTO |
-| CDC-12 | Icona della webapp | web | TODO |
+| CDC-12 | Icona della webapp | web | FATTO |
 | CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | TODO |
 | CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | TODO |
+| CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | TODO |
 
 ## CDC-01 · Rinomina in CinefiloDelCazzo
 - Nome visibile (title, header, footer) → "CinefiloDelCazzo".
@@ -110,3 +111,10 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
   - il service worker mostra la notifica col titolo e la copertina del film;
   - toccando la notifica si apre la pagina del film.
 - **Testo**: un titolo per notifica se è uno solo, altrimenti un riepilogo ("3 uscite tra una settimana").
+
+## CDC-15 · Versione di sito e API
+- In basso a destra mostrare la versione del sito (short commit dell'ultimo commit) e quella delle API.
+- Web: short SHA iniettato al build da Vite (es. `VITE_GIT_SHA`).
+- API: versione/commit iniettati nel binario Go con `-ldflags`, esposti da un endpoint (es. `GET /api/version`).
+- Dockerfile: passare lo SHA come build arg, perché `.git` non è nel contesto di build. `make prod-up` lo ricava con `git rev-parse --short HEAD`.
+- Se le due versioni differiscono (cache del browser), si vede subito.
