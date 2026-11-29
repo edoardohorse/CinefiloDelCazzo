@@ -19,6 +19,7 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 | CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | TODO |
 | CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | TODO |
 | CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | FATTO |
+| CDC-16 | Sblocco dell'account con l'impronta digitale (passkey) | infra, docs | TODO |
 
 ## CDC-01 · Rinomina in CinefiloDelCazzo
 - Nome visibile (title, header, footer) → "CinefiloDelCazzo".
@@ -118,3 +119,14 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 - API: versione/commit iniettati nel binario Go con `-ldflags`, esposti da un endpoint (es. `GET /api/version`).
 - Dockerfile: passare lo SHA come build arg, perché `.git` non è nel contesto di build. `make prod-up` la ricava con `git describe --tags --always --dirty` (tag `vX.Y.Z`, altrimenti lo SHA).
 - Se le due versioni differiscono (cache del browser), si vede subito.
+
+## CDC-16 · Sblocco con impronta digitale
+- Accesso con impronta (o Face ID / Windows Hello) tramite **passkey WebAuthn**, al posto della password.
+- Il login non è nell'app ma in Authelia, quindi il lavoro è quasi tutto nel repo infra (`authelia/configuration.yml`):
+  - abilitare `webauthn` con le passkey come login senza password (Authelia ≥ 4.39, `enable_passkey_login`);
+  - `display_name` "CinefiloDelCazzo", RP ID uguale al dominio (`edoardohorse.ovh`).
+- Ogni utente registra la passkey dalle impostazioni di Authelia (`/auth/settings`): aggiungere in `docs/deploy.md` (o nel README per gli utenti) come farlo.
+- Da verificare:
+  - funziona anche dall'app installata (CDC-10), visto che il login si apre fuori dallo scope;
+  - la durata della sessione Authelia (`remember_me`), per non chiedere l'impronta troppo spesso;
+  - la regola di accesso: le passkey contano come un fattore o due (`one_factor` / `two_factor`).
