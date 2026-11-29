@@ -208,7 +208,7 @@ func filmForm(t *testing.T, name string, thumb []byte) (*bytes.Buffer, string) {
 }
 
 func TestAuthRequired(t *testing.T) {
-	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
+	h := NewRouter(newMem(), tmdb.New(""), nil, loopback, "")
 	if rec := do(t, h, "GET", "/api/films", "", nil, ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("no header: got %d", rec.Code)
 	}
@@ -218,7 +218,7 @@ func TestAuthRequired(t *testing.T) {
 }
 
 func TestUntrustedProxyRejected(t *testing.T) {
-	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
+	h := NewRouter(newMem(), tmdb.New(""), nil, loopback, "")
 	req := httptest.NewRequest("GET", "/api/films", nil)
 	req.RemoteAddr = "10.9.9.9:1234"
 	req.Header.Set("Remote-User", "mallory")
@@ -232,7 +232,7 @@ func TestUntrustedProxyRejected(t *testing.T) {
 }
 
 func TestCRUDAndIsolation(t *testing.T) {
-	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
+	h := NewRouter(newMem(), tmdb.New(""), nil, loopback, "")
 
 	body, ct := filmForm(t, "Lupin", pngHeader)
 	rec := do(t, h, "POST", "/api/films", "alice", body, ct)
@@ -301,7 +301,7 @@ func TestCRUDAndIsolation(t *testing.T) {
 }
 
 func TestValidation(t *testing.T) {
-	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
+	h := NewRouter(newMem(), tmdb.New(""), nil, loopback, "")
 	cases := map[string]func(*multipart.Writer){
 		"missing name": func(w *multipart.Writer) {},
 		"bad type":     func(w *multipart.Writer) { _ = w.WriteField("name", "x"); _ = w.WriteField("type", "tvshow") },
@@ -332,7 +332,7 @@ func TestValidation(t *testing.T) {
 }
 
 func TestLookupNotConfigured(t *testing.T) {
-	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
+	h := NewRouter(newMem(), tmdb.New(""), nil, loopback, "")
 	if rec := do(t, h, "GET", "/api/lookup?q=lupin", "alice", nil, ""); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("got %d", rec.Code)
 	}
@@ -363,7 +363,7 @@ func TestCreateWithPosterURL(t *testing.T) {
 	lookup := tmdb.New("tok")
 	lookup.ImageBase = images.URL + "/t/p/"
 	store := newMem()
-	h := NewRouter(store, lookup, loopback, "")
+	h := NewRouter(store, lookup, nil, loopback, "")
 
 	body, ct := filmFormPoster(t, "Remote", images.URL+"/t/p/w780/a.jpg", nil)
 	if rec := do(t, h, "POST", "/api/films", "alice", body, ct); rec.Code != http.StatusCreated {
@@ -401,7 +401,7 @@ func TestOpeningFilmRefreshesPlatforms(t *testing.T) {
 	lookup := tmdb.New("tok")
 	lookup.APIBase = api.URL
 	store := newMem()
-	h := NewRouter(store, lookup, loopback, "")
+	h := NewRouter(store, lookup, nil, loopback, "")
 
 	var b bytes.Buffer
 	w := multipart.NewWriter(&b)
@@ -429,7 +429,7 @@ func TestOpeningFilmRefreshesPlatforms(t *testing.T) {
 	api.Close()
 	down := tmdb.New("tok")
 	down.APIBase = api.URL
-	rec = do(t, NewRouter(store, down, loopback, ""), "GET", "/api/films/1", "alice", nil, "")
+	rec = do(t, NewRouter(store, down, nil, loopback, ""), "GET", "/api/films/1", "alice", nil, "")
 	f = films.Film{}
 	_ = json.Unmarshal(rec.Body.Bytes(), &f)
 	if rec.Code != http.StatusOK || len(f.Platforms) != 1 || f.Platforms[0] != "Disney+" {
@@ -439,7 +439,7 @@ func TestOpeningFilmRefreshesPlatforms(t *testing.T) {
 
 func TestReorderRoute(t *testing.T) {
 	store := newMem()
-	h := NewRouter(store, tmdb.New(""), loopback, "")
+	h := NewRouter(store, tmdb.New(""), nil, loopback, "")
 	for _, name := range []string{"a", "b"} {
 		body, ct := filmForm(t, name, nil) // anime
 		if rec := do(t, h, "POST", "/api/films", "alice", body, ct); rec.Code != http.StatusCreated {

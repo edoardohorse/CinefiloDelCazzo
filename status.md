@@ -19,7 +19,7 @@ Versioni: ogni ticket appartiene a una release. Quando tutti i ticket di una ver
 | CDC-11 | "Da vedere" divisa in 3 tab: Film, Serie TV, Anime | web | v1.0.0 | FATTO |
 | CDC-12 | Icona della webapp | web | v1.0.0 | FATTO |
 | CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | v1.1.0 | FATTO |
-| CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | v1.2.0 | TODO |
+| CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | v1.2.0 | IN CORSO |
 | CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | v1.0.0 | FATTO |
 | CDC-16 | Sblocco dell'account con l'impronta digitale (passkey) | infra, docs | v1.2.0 | IN CORSO |
 | CDC-17 | Ricerca TMDB anche nella modifica dei film esistenti | web | v1.1.0 | FATTO |

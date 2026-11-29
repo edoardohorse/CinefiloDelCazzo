@@ -12,12 +12,14 @@ import (
 	"github.com/cinefilodelcazzo/api/internal/auth"
 	"github.com/cinefilodelcazzo/api/internal/films"
 	"github.com/cinefilodelcazzo/api/internal/httpx"
+	"github.com/cinefilodelcazzo/api/internal/push"
 	"github.com/cinefilodelcazzo/api/internal/tmdb"
 	"github.com/cinefilodelcazzo/api/internal/version"
 	"github.com/cinefilodelcazzo/api/internal/webui"
 )
 
-func NewRouter(store films.Store, lookup *tmdb.Client, trusted []netip.Prefix, devUser string) http.Handler {
+// pushes may be nil (tests): the /api/push routes are then not mounted.
+func NewRouter(store films.Store, lookup *tmdb.Client, pushes *push.Handler, trusted []netip.Prefix, devUser string) http.Handler {
 	r := chi.NewRouter()
 	// No RealIP: auth trusts the TCP peer address, which X-Forwarded-For must not override.
 	r.Use(middleware.RequestID, middleware.Recoverer, middleware.Timeout(30*time.Second))
@@ -43,6 +45,9 @@ func NewRouter(store films.Store, lookup *tmdb.Client, trusted []netip.Prefix, d
 			}
 			films.NewHandler(store, posters, platforms).Routes(r)
 			lookup.Routes(r)
+			if pushes != nil {
+				pushes.Routes(r)
+			}
 		})
 	})
 	// Everything outside /api is the SPA (embedded build). Auth is the

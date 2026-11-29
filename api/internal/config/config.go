@@ -19,6 +19,8 @@ type Config struct {
 	TMDBToken string
 	// BasePath is the public prefix the gateway serves the app under ("" or "/cinefilodelcazzo").
 	BasePath string
+	// VAPID keys and subject (mailto: or https:) for Web Push (CDC-14); notifications are off without them.
+	VAPIDPublicKey, VAPIDPrivateKey, VAPIDSubject string
 }
 
 func Load() (Config, error) {
@@ -28,6 +30,10 @@ func Load() (Config, error) {
 		DevUser:     os.Getenv("DEV_USER"),
 		TMDBToken:   os.Getenv("TMDB_API_TOKEN"),
 		BasePath:    strings.TrimRight(os.Getenv("PUBLIC_BASE_PATH"), "/"),
+
+		VAPIDPublicKey:  os.Getenv("VAPID_PUBLIC_KEY"),
+		VAPIDPrivateKey: os.Getenv("VAPID_PRIVATE_KEY"),
+		VAPIDSubject:    getenv("VAPID_SUBJECT", "mailto:admin@localhost"),
 	}
 	if c.DatabaseURL == "" {
 		return c, fmt.Errorf("DATABASE_URL is required")

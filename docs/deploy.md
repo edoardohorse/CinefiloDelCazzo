@@ -50,6 +50,13 @@ In alternativa, direttamente sulla VM:
 make prod-update    # git pull, nuova immagine, riavvio
 ```
 
+## Notifiche push (facoltative)
+
+Una volta sola: `make vapid` stampa `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`; vanno nel
+`.env` **della VM** (`~/CinefiloDelCazzo/.env`) insieme a `VAPID_SUBJECT=mailto:<tuo indirizzo>`,
+poi `make deploy`. Non rigenerarle: le iscrizioni dei dispositivi esistenti smetterebbero di funzionare.
+Ogni utente attiva le notifiche dal menu utente; su iPhone solo dall'app installata (iOS 16.4+).
+
 ## Note
 
 - `TRUSTED_PROXY` in `docker-compose.yml` è l'IP fisso del gateway sulla rete

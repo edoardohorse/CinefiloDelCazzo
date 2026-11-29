@@ -51,6 +51,7 @@ Run a single test:
 
   When no file is uploaded, `posterUrl` on create/update is downloaded by `FetchPoster` and stored as the thumbnail. Only URLs under `ImageBase` are accepted, and redirects to other hosts are blocked (SSRF). Without the token, lookup returns 503 and the web form (`TitleSearch.tsx`) falls back to a plain title input. The footer carries the attribution TMDB requires.
 - **Watch queue:** `queue_pos` orders the unseen films of each type (`/queue` page, `PUT /api/queue/{type}` with `{"ids": [...]}` in order, `Repo.Reorder` in one transaction). NULL means not ordered and sorts last. Marking a film seen or changing its type clears the position.
+- **Push notifications (CDC-14):** `api/internal/push`. `push.Job` runs in a goroutine (every 5 min, acts once a day after 9:00 Europe/Rome; `time/tzdata` is embedded because distroless has no zoneinfo). It announces unseen films released in 7 days to owners with a subscription: one notification per owner (the film, or a summary). `push_sent` prevents duplicates; `push_runs.last_day` lets it catch up days missed while the container was down; a failed delivery leaves the day open for the next tick. Subscriptions that answer 404/410 are deleted. Routes: `GET /api/push/key`, `POST`/`DELETE /api/push/subscribe`, `POST /api/push/test`; without `VAPID_*` keys they answer 503 and the job does not start. Web: `web/src/lib/push.ts` and the user menu; `public/sw.js` shows the notification and opens `url` on tap. Integration tests share the test DB, hence `go test -p 1`.
 - **Migrations:** `api/migrations/*.sql` (goose annotations) are embedded and applied on startup by `internal.OpenDB`. Add a new numbered file; do not edit applied ones.
 - **Handlers vs store:** `films.Handler` depends on the `films.Store` interface. `internal/server_test.go` tests the routes with an in-memory store, and `films/repo_test.go` tests the real SQL.
 - **Frontend data flow:** `web/src/lib/api.ts` defines router `query()`s (`getFilms`, `getFilm`, `getMe`). Pages read them through `createMemo` under the `<Loading>`/`<Errored>` boundaries in `App.tsx`. Mutations are plain async functions that call ky and then `revalidate()` the query keys. A 401 reloads the page so Caddy redirects to Authelia. Form validation lives in `web/src/lib/schema.ts` (valibot), which also builds the multipart body (links become repeated `links` fields).
@@ -60,7 +61,7 @@ Run a single test:
 
 ## Config
 
-- **`.env`** (git-ignored, template `.env.default`): `DATABASE_URL`, `PUBLIC_BASE_PATH` and `TMDB_API_TOKEN`.
+- **`.env`** (git-ignored, template `.env.default`): `DATABASE_URL`, `PUBLIC_BASE_PATH`, `TMDB_API_TOKEN` and the optional `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` (generate once with `make vapid`; new keys invalidate every subscription).
 - **`DATABASE_URL`** comes from `make db-url NOME=cinefilo` in the infra repo, plus `&pool_max_conns=3`, because the shared Postgres allows only a few connections for all apps.
 - **Users, gateway routes and access rules** live in the infra repo (`caddy/sites/cinefilo.caddy`, `authelia/configuration.yml`).
 

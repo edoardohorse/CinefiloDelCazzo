@@ -14,6 +14,7 @@ import (
 	"github.com/cinefilodelcazzo/api/internal"
 	"github.com/cinefilodelcazzo/api/internal/config"
 	"github.com/cinefilodelcazzo/api/internal/films"
+	"github.com/cinefilodelcazzo/api/internal/push"
 	"github.com/cinefilodelcazzo/api/internal/tmdb"
 )
 
@@ -49,12 +50,23 @@ func run() error {
 	if !lookup.Configured() {
 		slog.Warn("TMDB_API_TOKEN not set: title autocomplete disabled")
 	}
+	pushes := &push.Handler{Store: push.NewRepo(pool), PublicKey: cfg.VAPIDPublicKey}
+	if vapid := (push.VAPID{PublicKey: cfg.VAPIDPublicKey, PrivateKey: cfg.VAPIDPrivateKey, Subject: cfg.VAPIDSubject}); vapid.Configured() {
+		rome, err := time.LoadLocation("Europe/Rome")
+		if err != nil {
+			return err
+		}
+		pushes.Job = &push.Job{Store: pushes.Store, Sender: vapid, Loc: rome, Hour: 9, BasePath: cfg.BasePath, Now: time.Now}
+		go pushes.Job.Run(ctx)
+	} else {
+		slog.Warn("VAPID keys not set: push notifications disabled")
+	}
 	if cfg.DevUser != "" {
 		slog.Warn("DEV_USER set: authentication is bypassed", "user", cfg.DevUser)
 	}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           internal.NewRouter(repo, lookup, cfg.TrustedProxies, cfg.DevUser),
+		Handler:           internal.NewRouter(repo, lookup, pushes, cfg.TrustedProxies, cfg.DevUser),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {

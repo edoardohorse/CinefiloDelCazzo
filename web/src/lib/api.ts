@@ -52,7 +52,7 @@ export interface User {
 export type SortField = 'name' | 'release_date' | 'created_at' | 'queue';
 export type SortOrder = 'asc' | 'desc';
 
-const api = ky.create({
+export const api = ky.create({
   // Under the app's base path (e.g. /cinefilodelcazzo/api/ in production).
   prefix: `${import.meta.env.BASE_URL}api/`,
   hooks: {

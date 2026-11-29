@@ -25,7 +25,7 @@ func newTestRepo(t *testing.T) (*films.Repo, context.Context) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(ctx, "TRUNCATE films, film_slug_aliases RESTART IDENTITY"); err != nil {
+	if _, err := pool.Exec(ctx, "TRUNCATE films, film_slug_aliases, push_sent RESTART IDENTITY"); err != nil {
 		t.Fatal(err)
 	}
 	return films.NewRepo(pool, "/cinefilodelcazzo"), ctx

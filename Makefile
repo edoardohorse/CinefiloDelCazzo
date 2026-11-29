@@ -21,7 +21,7 @@ IMAGE       := cinefilo:$(VERSION)
 API_RUN  = $(GO_RUN) --name cinefilo-dev-api -e DATABASE_URL="$(DEV_DB)" -e TRUSTED_PROXY=127.0.0.1/32 \
 	-e TMDB_API_TOKEN="$$(grep -s '^TMDB_API_TOKEN=' .env | cut -d= -f2-)"
 
-.PHONY: help env install prod-up prod-down prod-logs prod-update prod-build deploy db dev dev-api dev-web test test-api test-web lint clean
+.PHONY: help env install vapid prod-up prod-down prod-logs prod-update prod-build deploy db dev dev-api dev-web test test-api test-web lint clean
 
 help: ## Show this help
 	@echo "Usage: make <target>"
@@ -31,6 +31,9 @@ help: ## Show this help
 
 env: ## Create .env from .env.default (if missing)
 	@test -f .env && echo ".env already exists" || (cp .env.default .env && echo "Created .env: set DATABASE_URL")
+
+vapid: ## Print a new VAPID key pair for push notifications (paste into the production .env)
+	@$(GO_RUN) $(GO_IMAGE) go run ./cmd/vapid
 
 install: ## Install the frontend dependencies
 	cd web && npm install
@@ -82,7 +85,7 @@ test: test-api test-web ## Run all tests
 test-api: db ## Go tests, including the Postgres integration tests
 	$(DEV) exec -T postgres sh -c \
 		'psql -U cinefilo -d cinefilo -tc "SELECT 1 FROM pg_database WHERE datname = '"'"'cinefilo_test'"'"'" | grep -q 1 || createdb -U cinefilo cinefilo_test'
-	$(GO_RUN) -e TEST_DATABASE_URL="$(TEST_DB)" $(GO_IMAGE) go test ./...
+	$(GO_RUN) -e TEST_DATABASE_URL="$(TEST_DB)" $(GO_IMAGE) go test -p 1 ./... # -p 1: integration tests share the test DB
 
 test-web: ## Frontend tests (vitest)
 	cd web && npm test

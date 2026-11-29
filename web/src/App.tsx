@@ -1,5 +1,5 @@
 import { Title } from '@solidjs/meta';
-import { createMemo, Errored, Loading, Show } from 'solid-js';
+import { createMemo, createSignal, Errored, Loading, Match, onSettled, Show, Switch } from 'solid-js';
 import SearchBox from '~/components/SearchBox';
 import { Button, buttonVariants } from '~/components/ui/button';
 import {
@@ -12,8 +12,9 @@ import {
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
 import { Spinner } from '~/components/ui/spinner';
-import { Toaster } from '~/components/ui/toast';
+import { Toaster, toast } from '~/components/ui/toast';
 import { errorMessage, getApiVersion, getMe } from '~/lib/api';
+import { disablePush, enablePush, type PushState, pushState, testPush } from '~/lib/push';
 import { useViewTransitions } from '~/lib/viewTransition';
 import { paths, Router } from './router';
 import './App.css';
@@ -34,6 +35,39 @@ function Version() {
         <Loading fallback="…">{api().version}</Loading>
       </Errored>
     </span>
+  );
+}
+
+function NotificationItems() {
+  const [state, setState] = createSignal<PushState | 'loading'>('loading');
+  onSettled(() => {
+    void pushState().then(setState, () => setState('unsupported'));
+  });
+  async function run(action: () => Promise<PushState | void>, done?: string) {
+    try {
+      const next = await action();
+      if (next) setState(next);
+      if (next === 'denied') toast.error('Notifiche bloccate', { description: 'Riattivale dalle impostazioni del sito nel browser.' });
+      else if (done) toast.success(done);
+    } catch (err) {
+      toast.error('Notifiche non disponibili', { description: errorMessage(err) });
+    }
+  }
+  return (
+    <Switch>
+      <Match when={state() === 'on'}>
+        <DropdownMenuItem onSelect={() => run(testPush, 'Notifica di prova inviata')}>Invia notifica di prova</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run(disablePush, 'Notifiche disattivate')}>Disattiva notifiche</DropdownMenuItem>
+      </Match>
+      <Match when={state() === 'off' || state() === 'denied'}>
+        <DropdownMenuItem onSelect={() => run(enablePush, 'Notifiche attivate: ti avviso una settimana prima delle uscite')}>
+          Attiva notifiche
+        </DropdownMenuItem>
+      </Match>
+      <Match when={state() === 'unsupported'}>
+        <DropdownMenuItem disabled>Notifiche: installa l'app</DropdownMenuItem>
+      </Match>
+    </Switch>
   );
 }
 
@@ -59,6 +93,8 @@ function UserMenu() {
             <Show when={me().email}>{(email) => <span class="block truncate">{email()}</span>}</Show>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <NotificationItems />
         <DropdownMenuSeparator />
         <DropdownMenuItem render={(p) => <a {...p} href={logoutUrl()} target="_self" />}>Esci</DropdownMenuItem>
       </DropdownMenuContent>
