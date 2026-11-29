@@ -50,7 +50,7 @@ export default function App() {
         <>
           <Title>CinefiloDelCazzo</Title>
           <RouterEffects />
-          <header class="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
+          <header id="app-header" class="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
             <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <a href={paths()} class="text-lg font-semibold tracking-tight">
                 🎬 CinefiloDelCazzo

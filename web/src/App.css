@@ -13,8 +13,9 @@
   animation-duration: 280ms;
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
-/* The sticky header stays put instead of fading with the page. */
-header {
+/* The sticky app header stays put instead of fading with the page. Names must be
+   unique on the page, so this targets the app header only, not every <header>. */
+#app-header {
   view-transition-name: app-header;
 }
 
