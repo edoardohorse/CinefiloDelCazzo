@@ -15,7 +15,7 @@ Versioni: ogni ticket appartiene a una release. Quando tutti i ticket di una ver
 | CDC-07 | user-select: none tranne titoli, descrizioni, link | web | v1.0.0 | FATTO |
 | CDC-08 | Conferma uscita da modifica con cambi non salvati | web | v1.0.0 | FATTO |
 | CDC-09 | Nome utente non visibile su mobile | web | v1.0.0 | FATTO |
-| CDC-10 | App installabile (PWA) senza barra del browser | web, api | v1.0.0 | IN CORSO |
+| CDC-10 | App installabile (PWA) senza barra del browser | web, api | v1.0.0 | FATTO |
 | CDC-11 | "Da vedere" divisa in 3 tab: Film, Serie TV, Anime | web | v1.0.0 | FATTO |
 | CDC-12 | Icona della webapp | web | v1.0.0 | FATTO |
 | CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | v1.1.0 | TODO |
