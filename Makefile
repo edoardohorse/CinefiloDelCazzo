@@ -1,4 +1,4 @@
-# Makefile - Cinefilo (Go + SolidJS). Run `make` to list the targets.
+# Makefile - CinefiloDelCazzo (Go + SolidJS). Run `make` to list the targets.
 # The gateway, login and production Postgres live in the edoardohorse_infra repo.
 
 .DEFAULT_GOAL := help

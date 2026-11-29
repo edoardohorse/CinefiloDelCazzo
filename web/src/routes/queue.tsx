@@ -49,7 +49,7 @@ export default function Queue() {
 
   return (
     <main class="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8">
-      <Title>Da vedere · Cinefilo</Title>
+      <Title>Da vedere · CinefiloDelCazzo</Title>
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">Da vedere</h1>
         <p class="text-sm text-muted-foreground">Trascina i titoli o usa le frecce per scegliere cosa vedere prima.</p>

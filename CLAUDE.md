@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Per-user film/anime watchlist web app, served at `https://edoardohorse.ovh/cinefilo` behind the shared infrastructure in the **edoardohorse_infra** repo (Caddy gateway with HTTPS, Authelia + LLDAP login, Postgres 18). This repo holds only the app:
+Per-user film/anime watchlist web app, served at `https://edoardohorse.ovh/cinefilodelcazzo` behind the shared infrastructure in the **edoardohorse_infra** repo (Caddy gateway with HTTPS, Authelia + LLDAP login, Postgres 18). This repo holds only the app:
 
 - `api/`: Go 1.26 REST API (chi, pgx/v5, goose migrations embedded in the binary). The SolidJS build is embedded too (`internal/webui`), so production is one container.
 - `web/`: SolidJS **2** SPA (Vite, `@solidjs/router` 2 with file routes, solid-ui components, ky, valibot).
-- `Dockerfile`: builds web with `CINEFILO_BASE=/cinefilo/`, copies `dist/client` into `api/internal/webui/static/`, then builds Go.
+- `Dockerfile`: builds web with `CINEFILO_BASE=/cinefilodelcazzo/`, copies `dist/client` into `api/internal/webui/static/`, then builds Go.
 - `docker-compose.yml` (prod: the `cinefilo` service only, on the external network `infra_cinefilo` (shared only with the gateway and Postgres)) and `docker-compose.dev.yml` (Postgres for dev and tests).
 
 Deploy steps are in `docs/deploy.md`.
@@ -32,8 +32,8 @@ Run a single test:
 
 ## Architecture
 
-- **Auth (forward-auth, in the infra repo):** the gateway asks Authelia about every `/cinefilo/*` request. Only LLDAP group `cinefilo` is allowed. The gateway copies `Remote-User/Email/Name`, overwriting anything the client sent, strips `/cinefilo` and proxies to `cinefilo:8080`. The API (`api/internal/auth`) trusts those headers **only** when the TCP peer is in `TRUSTED_PROXY`, the gateway's fixed IP `172.31.12.10` on `infra_cinefilo`. Do not add chi's `RealIP` middleware: it would let `X-Forwarded-For` bypass this check. `DEV_USER` bypasses auth and is for local dev only.
-- **Base path:** the app lives under `/cinefilo`.
+- **Auth (forward-auth, in the infra repo):** the gateway asks Authelia about every `/cinefilodelcazzo/*` request. Only LLDAP group `cinefilo` is allowed. The gateway copies `Remote-User/Email/Name`, overwriting anything the client sent, strips `/cinefilodelcazzo` and proxies to `cinefilo:8080`. The API (`api/internal/auth`) trusts those headers **only** when the TCP peer is in `TRUSTED_PROXY`, the gateway's fixed IP `172.31.12.10` on `infra_cinefilo`. Do not add chi's `RealIP` middleware: it would let `X-Forwarded-For` bypass this check. `DEV_USER` bypasses auth and is for local dev only.
+- **Base path:** the app lives under `/cinefilodelcazzo`.
   - Vite `base` and the router `base` come from `CINEFILO_BASE` (`/` in dev).
   - In-app links and `navigate()` must use the typed `paths` proxy from `web/src/router.ts`, never strings starting with `/`, because the router does not add the base to those.
   - ky uses `${BASE_URL}api/`.

@@ -26,7 +26,7 @@ func newTestRepo(t *testing.T) (*films.Repo, context.Context) {
 	if _, err := pool.Exec(ctx, "TRUNCATE films RESTART IDENTITY"); err != nil {
 		t.Fatal(err)
 	}
-	return films.NewRepo(pool, "/cinefilo"), ctx
+	return films.NewRepo(pool, "/cinefilodelcazzo"), ctx
 }
 
 func TestRepoIntegration(t *testing.T) {
@@ -37,7 +37,7 @@ func TestRepoIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.ThumbnailURL == nil || !strings.HasPrefix(*a.ThumbnailURL, "/cinefilo/api/films/") {
+	if a.ThumbnailURL == nil || !strings.HasPrefix(*a.ThumbnailURL, "/cinefilodelcazzo/api/films/") {
 		t.Fatalf("thumbnail url must carry the base path: %v", a.ThumbnailURL)
 	}
 	if _, err := r.Create(ctx, "alice", films.Input{Name: "alpha", Type: films.TypeAnime, Links: []string{"x"}}); err != nil {

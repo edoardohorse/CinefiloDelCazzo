@@ -15,7 +15,7 @@ import (
 
 type Repo struct {
 	db *pgxpool.Pool
-	// basePath prefixes public URLs (e.g. "/cinefilo" behind the shared gateway).
+	// basePath prefixes public URLs (e.g. "/cinefilodelcazzo" behind the shared gateway).
 	basePath string
 }
 

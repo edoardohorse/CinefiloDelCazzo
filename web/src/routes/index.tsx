@@ -64,7 +64,7 @@ export default function FilmList() {
 
   return (
     <main class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
-      <Title>I miei film · Cinefilo</Title>
+      <Title>I miei film · CinefiloDelCazzo</Title>
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="me-auto text-2xl font-semibold tracking-tight">I miei film</h1>
         <ToggleGroup

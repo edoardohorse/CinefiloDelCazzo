@@ -30,7 +30,7 @@ export default function EditFilm(props: RouteProps<typeof route>) {
 
   return (
     <main class="mx-auto w-full max-w-4xl px-4 py-8">
-      <Title>{`Modifica ${film().name} · Cinefilo`}</Title>
+      <Title>{`Modifica ${film().name} · CinefiloDelCazzo`}</Title>
       <h1 class="mb-6 text-2xl font-semibold tracking-tight">Modifica film</h1>
       <FilmForm
         film={film()}

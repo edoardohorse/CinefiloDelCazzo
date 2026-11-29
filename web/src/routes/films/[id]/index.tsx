@@ -53,7 +53,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
 
   return (
     <main class="mx-auto w-full max-w-4xl px-4 py-8">
-      <Title>{`${film().name} · Cinefilo`}</Title>
+      <Title>{`${film().name} · CinefiloDelCazzo`}</Title>
       <a href={paths()} class="text-sm text-muted-foreground hover:text-foreground">
         ← Tutti i film
       </a>

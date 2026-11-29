@@ -1,11 +1,11 @@
-# Cinefilo: un solo binario Go con il frontend SolidJS incorporato.
+# CinefiloDelCazzo: un solo binario Go con il frontend SolidJS incorporato.
 FROM node:24-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-# Percorso pubblico dietro il gateway condiviso (https://<dominio>/cinefilo/).
-ARG CINEFILO_BASE=/cinefilo/
+# Percorso pubblico dietro il gateway condiviso (https://<dominio>/cinefilodelcazzo/).
+ARG CINEFILO_BASE=/cinefilodelcazzo/
 RUN CINEFILO_BASE=$CINEFILO_BASE npm run build
 
 FROM golang:1.26-alpine AS api

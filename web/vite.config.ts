@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
 
 export default defineConfig({
-  // Path the app is served under: "/" in dev, "/cinefilo/" behind the shared gateway.
+  // Path the app is served under: "/" in dev, "/cinefilodelcazzo/" behind the shared gateway.
   base: process.env.CINEFILO_BASE ?? '/',
   resolve: { tsconfigPaths: true },
   // Turnkey client mode: no index.html and no mount file — the plugin generates

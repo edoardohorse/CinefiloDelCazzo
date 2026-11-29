@@ -17,7 +17,7 @@ type Config struct {
 	DevUser string
 	// TMDBToken is the TMDB v4 read access token used for title autocomplete (optional).
 	TMDBToken string
-	// BasePath is the public prefix the gateway serves the app under ("" or "/cinefilo").
+	// BasePath is the public prefix the gateway serves the app under ("" or "/cinefilodelcazzo").
 	BasePath string
 }
 

@@ -12,7 +12,7 @@ export default function Document(props: ParentProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
         <link rel="icon" href={`${import.meta.env.BASE_URL}favicon.ico`} />
-        <title>Cinefilo</title>
+        <title>CinefiloDelCazzo</title>
         <script>{themeScript}</script>
         <HydrationScript />
       </head>

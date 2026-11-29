@@ -40,11 +40,11 @@ export default function App() {
     <Router>
       {(props) => (
         <>
-          <Title>Cinefilo</Title>
+          <Title>CinefiloDelCazzo</Title>
           <header class="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
             <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
               <a href={paths()} class="text-lg font-semibold tracking-tight">
-                🎬 Cinefilo
+                🎬 CinefiloDelCazzo
               </a>
               <a href={paths.queue()} class="text-sm text-muted-foreground hover:text-foreground">
                 Da vedere

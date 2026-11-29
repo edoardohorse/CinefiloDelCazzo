@@ -21,7 +21,7 @@ export default function NewFilm() {
 
   return (
     <main class="mx-auto w-full max-w-4xl px-4 py-8">
-      <Title>Nuovo film · Cinefilo</Title>
+      <Title>Nuovo film · CinefiloDelCazzo</Title>
       <h1 class="mb-6 text-2xl font-semibold tracking-tight">Nuovo film</h1>
       <FilmForm
         submitLabel="Crea"
