@@ -11,7 +11,7 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 | CDC-05 | Background sfocato dai colori della copertina | web | FATTO |
 | CDC-06 | Nuovo layout pagina film + menu azioni (3 dots) | web | FATTO |
 | CDC-07 | user-select: none tranne titoli, descrizioni, link | web | FATTO |
-| CDC-08 | Conferma uscita da modifica con cambi non salvati | web | TODO |
+| CDC-08 | Conferma uscita da modifica con cambi non salvati | web | FATTO |
 | CDC-09 | Nome utente non visibile su mobile | web | TODO |
 
 ## CDC-01 · Rinomina in CinefiloDelCazzo

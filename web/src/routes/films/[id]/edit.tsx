@@ -35,6 +35,7 @@ export default function EditFilm(props: RouteProps<typeof route>) {
       <FilmForm
         film={film()}
         submitLabel="Salva"
+        confirmLeave
         onSubmit={save}
       />
     </main>

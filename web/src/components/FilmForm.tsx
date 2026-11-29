@@ -1,4 +1,15 @@
-import { createSignal, For, onCleanup, Show } from 'solid-js';
+import { useBeforeLeave, type BeforeLeaveEventArgs } from '@solidjs/router';
+import { createSignal, For, onCleanup, onSettled, Show } from 'solid-js';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '~/components/ui/alert-dialog';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
 import { Label } from '~/components/ui/label';
@@ -8,6 +19,8 @@ import { Switch } from '~/components/ui/switch';
 import { Textarea } from '~/components/ui/textarea';
 import TitleSearch from '~/components/TitleSearch';
 import { type Film, type LookupDetails, PLATFORMS } from '~/lib/api';
+import { formSnapshot } from '~/lib/dirty';
+import { registerLeaveBlocker } from '~/lib/viewTransition';
 import { type FilmFormErrors, validateFilmForm } from '~/lib/schema';
 import { paths } from '~/router';
 
@@ -24,6 +37,8 @@ interface Props {
   submitLabel: string;
   /** Receives the validated form; throw to show an error. */
   onSubmit: (form: FormData, removeThumbnail: boolean) => Promise<void>;
+  /** Ask before leaving the page (in-app or closing the tab) with unsaved changes. */
+  confirmLeave?: boolean;
 }
 
 function FieldError(props: { message?: string }) {
@@ -54,6 +69,41 @@ export default function FilmForm(props: Props) {
     props.film?.tmdbId && props.film.tmdbType ? { id: props.film.tmdbId, type: props.film.tmdbType } : null,
   );
   let formEl!: HTMLFormElement;
+
+  // Unsaved changes: the baseline is taken on the first interaction with the form, when
+  // every field (hidden inputs included) is rendered, and compared on leave.
+  let baseline: string | undefined;
+  const snapshot = () => formSnapshot(new FormData(formEl), { removed: removed() });
+  const takeBaseline = () => {
+    baseline ??= snapshot();
+  };
+  const isDirty = () => baseline !== undefined && !saving() && snapshot() !== baseline;
+  const [pendingLeave, setPendingLeave] = createSignal<BeforeLeaveEventArgs | null>(null);
+
+  useBeforeLeave((e) => {
+    if (!props.confirmLeave || e.defaultPrevented || !isDirty()) return;
+    e.preventDefault();
+    setPendingLeave(e);
+  });
+
+  onSettled(() => {
+    const unregister = registerLeaveBlocker(() => !!props.confirmLeave && isDirty());
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (props.confirmLeave && isDirty()) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      unregister();
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  });
+
+  function leaveAnyway() {
+    const e = pendingLeave();
+    setPendingLeave(null);
+    baseline = undefined;
+    e?.retry(true);
+  }
 
   onCleanup(() => {
     const url = preview();
@@ -144,7 +194,17 @@ export default function FilmForm(props: Props) {
   const currentImage = () => preview() ?? poster() ?? (removed() ? null : (props.film?.thumbnailUrl ?? null));
 
   return (
-    <form ref={formEl} class="grid gap-6 md:grid-cols-[14rem_1fr]" onSubmit={submit} novalidate>
+    <>
+    <form
+      ref={(el) => {
+        formEl = el;
+        // Capture phase: the baseline must be taken before the interaction changes anything.
+        for (const type of ['pointerdown', 'focusin', 'keydown']) el.addEventListener(type, takeBaseline, true);
+      }}
+      class="grid gap-6 md:grid-cols-[14rem_1fr]"
+      onSubmit={submit}
+      novalidate
+    >
       <Show when={poster()}>{(url) => <input type="hidden" name="posterUrl" value={url()} />}</Show>
       <Show when={tmdbRef()}>
         {(ref) => (
@@ -280,5 +340,21 @@ export default function FilmForm(props: Props) {
         </div>
       </div>
     </form>
+
+    <AlertDialog open={pendingLeave() !== null} onOpenChange={(open: boolean) => !open && setPendingLeave(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Uscire senza salvare?</AlertDialogTitle>
+          <AlertDialogDescription>Le modifiche non salvate andranno perse.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Resta</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={leaveAnyway}>
+            Esci senza salvare
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

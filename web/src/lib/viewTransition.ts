@@ -1,4 +1,5 @@
 import { useBeforeLeave, useIsRouting } from '@solidjs/router';
+import { flush } from 'solid-js';
 
 /** Longest the page stays frozen waiting for the next route to render. */
 const MAX_WAIT_MS = 1500;
@@ -8,11 +9,22 @@ const MAX_WAIT_MS = 1500;
 const tick = () => new Promise<void>((r) => setTimeout(r, 16));
 
 /**
+ * Pages that may stop the user from leaving (unsaved changes) register here. While one
+ * says it would block, navigations skip the view transition: the confirm dialog must
+ * not open inside a frozen frame, and a blocked navigation has nothing to animate.
+ */
+const leaveBlockers = new Set<() => boolean>();
+export function registerLeaveBlocker(blocks: () => boolean) {
+  leaveBlockers.add(blocks);
+  return () => void leaveBlockers.delete(blocks);
+}
+
+/**
  * Wraps in-app navigations to another path in `document.startViewTransition`, so
  * elements sharing a `view-transition-name` (cover, title) morph between pages.
- * Skipped without browser support, with reduced motion, for history steps and for
- * search-param-only changes (the header search writes them while typing).
- * Call once, inside the router.
+ * Skipped without browser support, with reduced motion, for history steps, for
+ * search-param-only changes (the header search writes them while typing) and while
+ * a leave blocker is active. Call once, inside the router.
  */
 export function useViewTransitions() {
   const isRouting = useIsRouting();
@@ -21,21 +33,26 @@ export function useViewTransitions() {
   useBeforeLeave((e) => {
     if (retrying || e.defaultPrevented || typeof e.to !== 'string') return;
     if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const to = new URL(e.to, location.href);
-    if (to.pathname === location.pathname) return;
+    if ([...leaveBlockers].some((blocks) => blocks())) return;
+    const target = new URL(e.to, location.href).pathname;
+    if (target === location.pathname) return;
 
     e.preventDefault();
     document.startViewTransition(async () => {
       retrying = true;
       try {
-        // Not forced: the other leave guards (unsaved changes) still run.
-        e.retry();
+        e.retry(true);
       } finally {
         retrying = false;
       }
+      // The new page is in the DOM once the URL points at it and the router has
+      // nothing pending. Reads lag writes in Solid 2, so flush before each check.
       const start = performance.now();
-      await tick();
-      while (isRouting() && performance.now() - start < MAX_WAIT_MS) await tick();
+      do {
+        flush();
+        await tick();
+        flush();
+      } while ((location.pathname !== target || isRouting()) && performance.now() - start < MAX_WAIT_MS);
     });
   });
 }
