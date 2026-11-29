@@ -13,7 +13,7 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 | CDC-07 | user-select: none tranne titoli, descrizioni, link | web | FATTO |
 | CDC-08 | Conferma uscita da modifica con cambi non salvati | web | FATTO |
 | CDC-09 | Nome utente non visibile su mobile | web | FATTO |
-| CDC-10 | App installabile (PWA) senza barra del browser | web, api | TODO |
+| CDC-10 | App installabile (PWA) senza barra del browser | web, api | IN CORSO |
 | CDC-11 | "Da vedere" divisa in 3 tab: Film, Serie TV, Anime | web | FATTO |
 | CDC-12 | Icona della webapp | web | FATTO |
 | CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | TODO |

@@ -3,15 +3,18 @@ package webui
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
 
 func TestHandler(t *testing.T) {
 	h := handler(fstest.MapFS{
-		"index.html":        {Data: []byte("<html>app</html>")},
-		"favicon.ico":       {Data: []byte("ico")},
-		"assets/app-123.js": {Data: []byte("js")},
+		"index.html":           {Data: []byte("<html>app</html>")},
+		"favicon.ico":          {Data: []byte("ico")},
+		"assets/app-123.js":    {Data: []byte("js")},
+		"sw.js":                {Data: []byte("sw")},
+		"manifest.webmanifest": {Data: []byte("{}")},
 	})
 	cases := []struct {
 		path, wantBody string
@@ -33,6 +36,16 @@ func TestHandler(t *testing.T) {
 		}
 		if got := rec.Header().Get("Cache-Control") == "public, max-age=31536000, immutable"; got != c.immutable {
 			t.Errorf("%s: immutable cache = %v", c.path, got)
+		}
+	}
+	for path, wantType := range map[string]string{"/sw.js": "javascript", "/manifest.webmanifest": "application/manifest+json"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, wantType) {
+			t.Errorf("%s: Content-Type %q", path, ct)
+		}
+		if cc := rec.Header().Get("Cache-Control"); cc != "no-cache" {
+			t.Errorf("%s: Cache-Control %q", path, cc)
 		}
 	}
 	rec := httptest.NewRecorder()

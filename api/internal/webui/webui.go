@@ -32,9 +32,16 @@ func handler(root fs.FS) http.Handler {
 		name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 		if name != "" {
 			if info, err := fs.Stat(root, name); err == nil && !info.IsDir() {
-				if strings.HasPrefix(name, "assets/") {
+				switch {
+				case strings.HasPrefix(name, "assets/"):
 					// Vite fingerprints these: safe to cache forever.
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				case name == "sw.js" || name == "manifest.webmanifest":
+					// Fixed names: always revalidate, or updates never reach installed apps.
+					w.Header().Set("Cache-Control", "no-cache")
+				}
+				if path.Ext(name) == ".webmanifest" {
+					w.Header().Set("Content-Type", "application/manifest+json")
 				}
 				fileServer.ServeHTTP(w, r)
 				return
