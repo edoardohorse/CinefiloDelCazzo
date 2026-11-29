@@ -2,24 +2,26 @@
 
 Legenda: `TODO` · `IN CORSO` · `FATTO`
 
-| ID | Titolo | Area | Stato |
-|----|--------|------|-------|
-| CDC-01 | Rinomina app in CinefiloDelCazzo + rotta infra | web, api, infra | FATTO |
-| CDC-02 | Searchbox in alto (titolo / prossime uscite) | web, api | FATTO |
-| CDC-03 | Fix card film: badge "Da vedere" clippato | web | FATTO |
-| CDC-04 | Animazioni View Transitions | web | FATTO |
-| CDC-05 | Background sfocato dai colori della copertina | web | FATTO |
-| CDC-06 | Nuovo layout pagina film + menu azioni (3 dots) | web | FATTO |
-| CDC-07 | user-select: none tranne titoli, descrizioni, link | web | FATTO |
-| CDC-08 | Conferma uscita da modifica con cambi non salvati | web | FATTO |
-| CDC-09 | Nome utente non visibile su mobile | web | FATTO |
-| CDC-10 | App installabile (PWA) senza barra del browser | web, api | IN CORSO |
-| CDC-11 | "Da vedere" divisa in 3 tab: Film, Serie TV, Anime | web | FATTO |
-| CDC-12 | Icona della webapp | web | FATTO |
-| CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | TODO |
-| CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | TODO |
-| CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | FATTO |
-| CDC-16 | Sblocco dell'account con l'impronta digitale (passkey) | infra, docs | TODO |
+Versioni: ogni ticket appartiene a una release. Quando tutti i ticket di una versione sono `FATTO`, si crea il tag (`git tag vX.Y.Z && git push --tags`) e si fa il deploy: il footer mostra la versione (CDC-15).
+
+| ID | Titolo | Area | Versione | Stato |
+|----|--------|------|----------|-------|
+| CDC-01 | Rinomina app in CinefiloDelCazzo + rotta infra | web, api, infra | v1.0.0 | FATTO |
+| CDC-02 | Searchbox in alto (titolo / prossime uscite) | web, api | v1.0.0 | FATTO |
+| CDC-03 | Fix card film: badge "Da vedere" clippato | web | v1.0.0 | FATTO |
+| CDC-04 | Animazioni View Transitions | web | v1.0.0 | FATTO |
+| CDC-05 | Background sfocato dai colori della copertina | web | v1.0.0 | FATTO |
+| CDC-06 | Nuovo layout pagina film + menu azioni (3 dots) | web | v1.0.0 | FATTO |
+| CDC-07 | user-select: none tranne titoli, descrizioni, link | web | v1.0.0 | FATTO |
+| CDC-08 | Conferma uscita da modifica con cambi non salvati | web | v1.0.0 | FATTO |
+| CDC-09 | Nome utente non visibile su mobile | web | v1.0.0 | FATTO |
+| CDC-10 | App installabile (PWA) senza barra del browser | web, api | v1.0.0 | IN CORSO |
+| CDC-11 | "Da vedere" divisa in 3 tab: Film, Serie TV, Anime | web | v1.0.0 | FATTO |
+| CDC-12 | Icona della webapp | web | v1.0.0 | FATTO |
+| CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | v1.1.0 | TODO |
+| CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | v1.2.0 | TODO |
+| CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | v1.0.0 | FATTO |
+| CDC-16 | Sblocco dell'account con l'impronta digitale (passkey) | infra, docs | v1.1.0 | TODO |
 
 ## CDC-01 · Rinomina in CinefiloDelCazzo
 - Nome visibile (title, header, footer) → "CinefiloDelCazzo".
