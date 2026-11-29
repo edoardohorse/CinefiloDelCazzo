@@ -1,4 +1,5 @@
 import { Title } from '@solidjs/meta';
+import { useSearchParams } from '@solidjs/router';
 import { createMemo, createSignal, For, isPending, Show } from 'solid-js';
 import { Button } from '~/components/ui/button';
 import { toast } from '~/components/ui/toast';
@@ -9,6 +10,9 @@ import { paths } from '~/router';
 const TYPES: FilmType[] = ['film', 'series', 'anime'];
 
 export default function Queue() {
+  // The active tab lives in the URL (?type=series) so links and Back keep it; film is the default.
+  const [search, setSearch] = useSearchParams();
+  const active = (): FilmType => TYPES.find((t) => t === search.type) ?? 'film';
   // Sorted by queue_pos (unordered ones last, oldest first), so grouping keeps the order.
   const films = createMemo(() => getFilms('queue', 'asc'));
   const server = () => {
@@ -55,13 +59,31 @@ export default function Queue() {
         <p class="text-sm text-muted-foreground">Trascina i titoli o usa le frecce per scegliere cosa vedere prima.</p>
       </div>
 
-      <div class={['grid gap-8 transition-opacity', { 'opacity-60': isPending(() => films()) }]}>
+      <div role="tablist" aria-label="Tipo" class="flex gap-1 rounded-xl bg-muted p-1">
         <For each={TYPES}>
           {(type) => (
-            <section class="grid gap-3">
-              <h2 class="text-lg font-medium">
-                {TYPE_LABELS[type]} <span class="text-sm text-muted-foreground">({groups()[type].length})</span>
-              </h2>
+            <button
+              type="button"
+              role="tab"
+              id={`tab-${type}`}
+              aria-selected={active() === type ? 'true' : 'false'}
+              aria-controls={`panel-${type}`}
+              class={[
+                'flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                active() === type ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground',
+              ]}
+              onClick={() => setSearch({ type: type === 'film' ? undefined : type })}
+            >
+              {TYPE_LABELS[type]} <span class="tabular-nums text-muted-foreground">({groups()[type].length})</span>
+            </button>
+          )}
+        </For>
+      </div>
+
+      <div class={['transition-opacity', { 'opacity-60': isPending(() => films()) }]}>
+        <Show when={active()} keyed>
+          {(type) => (
+            <section id={`panel-${type}`} role="tabpanel" aria-labelledby={`tab-${type}`} class="grid gap-3">
               <Show
                 when={groups()[type].length > 0}
                 fallback={<p class="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Niente da vedere.</p>}
@@ -131,7 +153,7 @@ export default function Queue() {
               </Show>
             </section>
           )}
-        </For>
+        </Show>
       </div>
     </main>
   );
