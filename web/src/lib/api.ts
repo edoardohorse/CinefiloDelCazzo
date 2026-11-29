@@ -73,7 +73,7 @@ export function errorMessage(err: unknown): string {
 }
 
 export const getMe = query(() => api.get('me').json<User>(), 'me');
-export const getApiVersion = query(() => api.get('version').json<{ commit: string }>(), 'version');
+export const getApiVersion = query(() => api.get('version').json<{ version: string }>(), 'version');
 
 export const getFilms = query(
   (sort: SortField, order: SortOrder, q = '', upcoming = false) =>

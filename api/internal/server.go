@@ -27,7 +27,7 @@ func NewRouter(store films.Store, lookup *tmdb.Client, trusted []netip.Prefix, d
 			httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 		})
 		r.Get("/version", func(w http.ResponseWriter, _ *http.Request) {
-			httpx.JSON(w, http.StatusOK, map[string]string{"commit": version.Commit})
+			httpx.JSON(w, http.StatusOK, map[string]string{"version": version.Version})
 		})
 		r.Group(func(r chi.Router) {
 			r.Use(auth.Middleware(trusted, devUser))

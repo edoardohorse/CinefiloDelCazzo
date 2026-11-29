@@ -6,12 +6,12 @@ name: cinefilo
 
 services:
   cinefilo:
-    image: cinefilo:${CINEFILO_COMMIT:-latest}
+    image: cinefilo:${CINEFILO_VERSION:-latest}
     build:
       context: .
       args:
         CINEFILO_BASE: ${PUBLIC_BASE_PATH:-/cinefilodelcazzo}/
-        CINEFILO_COMMIT: ${CINEFILO_COMMIT:-dev}
+        CINEFILO_VERSION: ${CINEFILO_VERSION:-dev}
     restart: unless-stopped
     environment:
       # Da `make db-url NOME=cinefilo` nel repo infra; pool piccolo (Postgres condiviso).

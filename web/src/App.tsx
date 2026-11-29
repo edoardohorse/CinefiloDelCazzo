@@ -24,14 +24,14 @@ function logoutUrl() {
   return `${auth}/logout?rd=${encodeURIComponent(location.origin + import.meta.env.BASE_URL)}`;
 }
 
-/** Web and API commits; a mismatch means the browser runs an old build. */
+/** Web and API versions; a mismatch means the browser runs an old build. */
 function Version() {
   const api = createMemo(() => getApiVersion());
   return (
     <span class="shrink-0 font-mono" title="Versione del sito · versione delle API">
-      web {__WEB_COMMIT__} · api{' '}
+      web {__WEB_VERSION__} · api{' '}
       <Errored fallback="?">
-        <Loading fallback="…">{api().commit}</Loading>
+        <Loading fallback="…">{api().version}</Loading>
       </Errored>
     </span>
   );

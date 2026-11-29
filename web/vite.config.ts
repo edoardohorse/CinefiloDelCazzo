@@ -4,11 +4,11 @@ import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
 import { execSync } from 'node:child_process';
 
-// Short commit shown in the footer: from the Docker build arg, else from git (dev).
-function commit() {
-  if (process.env.CINEFILO_COMMIT) return process.env.CINEFILO_COMMIT;
+// Version shown in the footer (git describe: tag, or tag-N-gSHA, or bare SHA): from the Docker build arg, else from git in dev.
+function version() {
+  if (process.env.CINEFILO_VERSION) return process.env.CINEFILO_VERSION;
   try {
-    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    return execSync('git describe --tags --always --dirty', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
   } catch {
     return 'dev';
   }
@@ -18,7 +18,7 @@ export default defineConfig({
   // Path the app is served under: "/" in dev, "/cinefilodelcazzo/" behind the shared gateway.
   base: process.env.CINEFILO_BASE ?? '/',
   resolve: { tsconfigPaths: true },
-  define: { __WEB_COMMIT__: JSON.stringify(commit()) },
+  define: { __WEB_VERSION__: JSON.stringify(version()) },
   // Turnkey client mode: no index.html and no mount file — the plugin generates
   // the entries around src/App.tsx (wrapped in src/Document.tsx) and `vite build`
   // prerenders the shell into a purely static dist/client.

@@ -1,7 +1,7 @@
-// Package version holds the build's commit, set at link time:
+// Package version holds the build's version (`git describe --tags --always`), set at link time:
 //
-//	go build -ldflags "-X github.com/cinefilodelcazzo/api/internal/version.Commit=abc1234"
+//	go build -ldflags "-X github.com/cinefilodelcazzo/api/internal/version.Version=v1.0.0"
 package version
 
-// Commit is the short git commit the binary was built from ("dev" otherwise).
-var Commit = "dev"
+// Version is the git describe output the binary was built from ("dev" otherwise).
+var Version = "dev"

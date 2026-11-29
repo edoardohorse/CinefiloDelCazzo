@@ -116,5 +116,5 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 - In basso a destra mostrare la versione del sito (short commit dell'ultimo commit) e quella delle API.
 - Web: short SHA iniettato al build da Vite (es. `VITE_GIT_SHA`).
 - API: versione/commit iniettati nel binario Go con `-ldflags`, esposti da un endpoint (es. `GET /api/version`).
-- Dockerfile: passare lo SHA come build arg, perché `.git` non è nel contesto di build. `make prod-up` lo ricava con `git rev-parse --short HEAD`.
+- Dockerfile: passare lo SHA come build arg, perché `.git` non è nel contesto di build. `make prod-up` la ricava con `git describe --tags --always --dirty` (tag `vX.Y.Z`, altrimenti lo SHA).
 - Se le due versioni differiscono (cache del browser), si vede subito.

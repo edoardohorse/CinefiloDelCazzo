@@ -11,7 +11,7 @@ GO_IMAGE := golang:1.26-alpine
 GO_RUN   := docker run --rm -v $(CURDIR)/api:/src -w /src -v cinefilo-gomod:/go/pkg/mod --network host
 DEV_DB   := postgres://cinefilo:cinefilo@localhost:5432/cinefilo?sslmode=disable
 TEST_DB  := postgres://cinefilo:cinefilo@localhost:5432/cinefilo_test?sslmode=disable
-COMMIT   := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
+VERSION  := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 # Go API container for local dev, shared by dev-api and dev.
 API_RUN  = $(GO_RUN) --name cinefilo-dev-api -e DATABASE_URL="$(DEV_DB)" -e TRUSTED_PROXY=127.0.0.1/32 \
 	-e TMDB_API_TOKEN="$$(grep -s '^TMDB_API_TOKEN=' .env | cut -d= -f2-)"
@@ -33,7 +33,7 @@ install: ## Install the frontend dependencies
 # --- Production (needs the infra running: networks infra_cinefilo and infra_db) ---
 
 prod-up: env ## Build the image and start/update the app behind the gateway
-	CINEFILO_COMMIT=$(COMMIT) $(PROD) up -d --build --wait
+	CINEFILO_VERSION=$(VERSION) $(PROD) up -d --build --wait
 
 prod-down: ## Stop the app (data lives in the infra Postgres)
 	$(PROD) down
