@@ -17,6 +17,7 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 | CDC-11 | "Da vedere" divisa in 3 tab: Film, Serie TV, Anime | web | TODO |
 | CDC-12 | Icona della webapp | web | TODO |
 | CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | TODO |
+| CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | TODO |
 
 ## CDC-01 · Rinomina in CinefiloDelCazzo
 - Nome visibile (title, header, footer) → "CinefiloDelCazzo".
@@ -89,3 +90,23 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 - Rinomina: lo slug si aggiorna. Il vecchio URL non deve rompersi: fallback sull'id numerico o redirect.
 - API: `GET /api/films/{slug}` (o lookup per slug), sempre filtrato per owner. Resta 404 per i film di altri utenti.
 - Web: `paths.films(slug)` in card, coda, ricerca, navigate dopo create/update. View transition e cache `getFilm` vanno chiavate per slug.
+
+## CDC-14 · Notifica push delle uscite tra 7 giorni
+- Dipende da CDC-10 (PWA e service worker).
+  - Su iPhone le push arrivano solo con l'app installata nella schermata Home (iOS 16.4+).
+  - Su Android e desktop funzionano anche dal browser.
+- **Job giornaliero** dentro l'API Go: una goroutine schedulata alle 9:00 Europe/Rome, senza cron esterno, perché la produzione è un solo container.
+  - Per ogni owner cerca i film non visti con `release_date = oggi + 7`.
+  - Registra cosa ha già notificato, per non mandare doppioni a ogni riavvio e per recuperare un giorno saltato se il container era giù.
+- **Web Push** (standard VAPID):
+  - chiavi VAPID nel `.env` (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`);
+  - invio dal server con una libreria Go Web Push.
+- **Iscrizioni**:
+  - tabella `push_subscriptions` (owner, endpoint, chiavi p256dh/auth, created_at), con una nuova migration;
+  - `POST /api/push/subscribe` e `DELETE /api/push/subscribe`, filtrati per owner;
+  - le iscrizioni scadute (risposta 404/410 dal push service) si cancellano.
+- **Web**:
+  - un pulsante "Attiva notifiche" (nel menu utente) chiede il permesso e registra l'iscrizione;
+  - il service worker mostra la notifica col titolo e la copertina del film;
+  - toccando la notifica si apre la pagina del film.
+- **Testo**: un titolo per notifica se è uno solo, altrimenti un riepilogo ("3 uscite tra una settimana").
