@@ -13,6 +13,7 @@ import { paths } from '~/router';
 
 const TYPES = [
   { value: 'film', label: 'Film' },
+  { value: 'series', label: 'Serie TV' },
   { value: 'anime', label: 'Anime' },
 ];
 

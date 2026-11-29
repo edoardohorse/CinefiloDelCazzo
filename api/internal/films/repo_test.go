@@ -41,7 +41,7 @@ func TestRepoIntegration(t *testing.T) {
 	if _, err := r.Create(ctx, "alice", films.Input{Name: "Zeta", Type: films.TypeFilm}); err != films.ErrDuplicate {
 		t.Fatalf("want ErrDuplicate, got %v", err)
 	}
-	if _, err := r.Create(ctx, "bob", films.Input{Name: "Zeta", Type: films.TypeFilm}); err != nil {
+	if _, err := r.Create(ctx, "bob", films.Input{Name: "Zeta", Type: films.TypeSeries}); err != nil {
 		t.Fatalf("same name for another owner must be allowed: %v", err)
 	}
 

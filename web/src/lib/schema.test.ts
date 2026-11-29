@@ -10,10 +10,11 @@ function form(fields: Record<string, string | File>) {
 describe('validateFilmForm', () => {
   test('accepts a minimal film', () => {
     expect(validateFilmForm(form({ name: 'Lupin', type: 'anime' }))).toBeNull();
+    expect(validateFilmForm(form({ name: 'Dark', type: 'series' }))).toBeNull();
   });
 
   test('reports a missing name and a bad type', () => {
-    const errors = validateFilmForm(form({ name: '  ', type: 'series' }));
+    const errors = validateFilmForm(form({ name: '  ', type: 'tvshow' }));
     expect(errors?.name).toBe('Il nome è obbligatorio');
     expect(errors?.type).toBeDefined();
   });

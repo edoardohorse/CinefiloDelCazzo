@@ -48,7 +48,7 @@ type Suggestion struct {
 type Details struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
-	Type        string   `json:"type"` // film | anime
+	Type        string   `json:"type"` // film | series | anime
 	ReleaseDate string   `json:"releaseDate"`
 	EndDate     string   `json:"endDate"`
 	Links       []string `json:"links"`
@@ -309,7 +309,7 @@ func (c *Client) Details(ctx context.Context, mediaType string, id int64) (Detai
 		d = Details{
 			Name:        t.Name,
 			Description: t.Overview,
-			Type:        "film",
+			Type:        "series",
 			ReleaseDate: dateOnly(t.FirstAirDate),
 			Links:       links(t.ExternalIDs.IMDbID, mediaType, id),
 			PosterURL:   c.image("w780", t.PosterPath),

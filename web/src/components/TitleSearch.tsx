@@ -21,7 +21,7 @@ interface Props {
 
 function kind(s: Suggestion) {
   if (s.anime) return 'Anime';
-  return s.mediaType === 'tv' ? 'Serie' : 'Film';
+  return s.mediaType === 'tv' ? 'Serie TV' : 'Film';
 }
 
 /**

@@ -20,6 +20,7 @@ const SORTS = [
 const FILTERS = [
   { value: 'all', label: 'Tutti' },
   { value: 'film', label: 'Film' },
+  { value: 'series', label: 'Serie TV' },
   { value: 'anime', label: 'Anime' },
   { value: 'todo', label: 'Da vedere' },
 ];
@@ -38,6 +39,7 @@ export default function FilmList() {
     films().filter((f) => {
       switch (filter()) {
         case 'film':
+        case 'series':
         case 'anime':
           return f.type === filter();
         case 'todo':

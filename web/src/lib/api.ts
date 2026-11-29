@@ -1,7 +1,9 @@
 import { query, revalidate } from '@solidjs/router';
 import ky, { isHTTPError } from 'ky';
 
-export type FilmType = 'film' | 'anime';
+export type FilmType = 'film' | 'series' | 'anime';
+
+export const TYPE_LABELS: Record<FilmType, string> = { film: 'Film', series: 'Serie TV', anime: 'Anime' };
 
 export interface Film {
   id: number;

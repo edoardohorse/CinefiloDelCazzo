@@ -13,7 +13,7 @@ export const filmSchema = v.pipe(
       v.nonEmpty('Il nome è obbligatorio'),
       v.maxLength(250, 'Il nome è troppo lungo'),
     ),
-    type: v.picklist(['film', 'anime'], 'Scegli film o anime'),
+    type: v.picklist(['film', 'series', 'anime'], 'Scegli film, serie TV o anime'),
     description: v.optional(v.pipe(v.string(), v.maxLength(1000, 'La descrizione è troppo lunga'))),
     releaseDate: optionalDate,
     endDate: optionalDate,

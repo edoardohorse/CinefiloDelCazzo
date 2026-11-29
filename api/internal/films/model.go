@@ -9,11 +9,12 @@ import (
 type Type string
 
 const (
-	TypeFilm  Type = "film"
-	TypeAnime Type = "anime"
+	TypeFilm   Type = "film"
+	TypeAnime  Type = "anime"
+	TypeSeries Type = "series"
 )
 
-func (t Type) Valid() bool { return t == TypeFilm || t == TypeAnime }
+func (t Type) Valid() bool { return t == TypeFilm || t == TypeSeries || t == TypeAnime }
 
 var (
 	ErrNotFound  = errors.New("film not found")

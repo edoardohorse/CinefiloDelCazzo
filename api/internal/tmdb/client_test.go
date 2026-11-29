@@ -115,7 +115,7 @@ func TestTVDetails(t *testing.T) {
 		t.Fatalf("ended anime: %+v", d)
 	}
 	d, _ = c.Details(context.Background(), "tv", 4)
-	if d.EndDate != "" || d.Type != "film" {
+	if d.EndDate != "" || d.Type != "series" {
 		t.Fatalf("running series must have no end date: %+v", d)
 	}
 	if _, err := c.Details(context.Background(), "tv", 404); !errors.Is(err, ErrNotFound) {

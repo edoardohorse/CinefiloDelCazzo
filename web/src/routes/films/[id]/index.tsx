@@ -17,7 +17,7 @@ import {
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { toast } from '~/components/ui/toast';
-import { deleteFilm, errorMessage, getFilm, setSeen } from '~/lib/api';
+import { deleteFilm, errorMessage, getFilm, setSeen, TYPE_LABELS } from '~/lib/api';
 import { paths } from '~/router';
 
 export const route = defineFileRoute('/films/:id', {
@@ -65,7 +65,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
         </div>
         <div class="flex flex-col gap-4">
           <div class="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{film().type === 'anime' ? 'Anime' : 'Film'}</Badge>
+            <Badge variant="secondary">{TYPE_LABELS[film().type]}</Badge>
             <Show when={film().seen}>
               <Badge>Visto</Badge>
             </Show>

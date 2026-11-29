@@ -237,7 +237,7 @@ func parseInput(r *http.Request) (Input, error) {
 		in.Type = TypeFilm
 	}
 	if !in.Type.Valid() {
-		return in, errors.New("type must be film or anime")
+		return in, errors.New("type must be film, series or anime")
 	}
 	var err error
 	if in.ReleaseDate, err = parseDate(r.FormValue("releaseDate")); err != nil {

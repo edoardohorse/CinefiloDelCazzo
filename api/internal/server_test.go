@@ -237,7 +237,7 @@ func TestValidation(t *testing.T) {
 	h := NewRouter(newMem(), tmdb.New(""), loopback, "")
 	cases := map[string]func(*multipart.Writer){
 		"missing name": func(w *multipart.Writer) {},
-		"bad type":     func(w *multipart.Writer) { _ = w.WriteField("name", "x"); _ = w.WriteField("type", "series") },
+		"bad type":     func(w *multipart.Writer) { _ = w.WriteField("name", "x"); _ = w.WriteField("type", "tvshow") },
 		"bad date": func(w *multipart.Writer) {
 			_ = w.WriteField("name", "x")
 			_ = w.WriteField("releaseDate", "01/02/2024")

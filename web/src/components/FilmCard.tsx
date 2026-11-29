@@ -1,7 +1,7 @@
 import { Show } from 'solid-js';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import type { Film } from '~/lib/api';
+import { type Film, TYPE_LABELS } from '~/lib/api';
 import { paths } from '~/router';
 
 export function year(date: string | null) {
@@ -28,7 +28,7 @@ export default function FilmCard(props: { film: Film; onToggleSeen: (film: Film)
           {props.film.name}
         </a>
         <div class="mt-auto flex items-center gap-2">
-          <Badge variant="secondary">{props.film.type === 'anime' ? 'Anime' : 'Film'}</Badge>
+          <Badge variant="secondary">{TYPE_LABELS[props.film.type]}</Badge>
           <Show when={year(props.film.releaseDate)}>
             {(y) => <span class="text-xs text-muted-foreground">{y()}</span>}
           </Show>
