@@ -5,7 +5,7 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 | ID | Titolo | Area | Stato |
 |----|--------|------|-------|
 | CDC-01 | Rinomina app in CinefiloDelCazzo + rotta infra | web, api, infra | FATTO |
-| CDC-02 | Searchbox in alto (titolo / prossime uscite) | web, api | TODO |
+| CDC-02 | Searchbox in alto (titolo / prossime uscite) | web, api | FATTO |
 | CDC-03 | Fix card film: badge "Da vedere" clippato | web | TODO |
 | CDC-04 | Animazioni View Transitions | web | TODO |
 | CDC-05 | Background sfocato dai colori della copertina | web | TODO |

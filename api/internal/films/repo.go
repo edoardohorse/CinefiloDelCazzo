@@ -76,17 +76,25 @@ func mapErr(err error) error {
 	return err
 }
 
-func (r *Repo) List(ctx context.Context, owner string, s Sort) ([]Film, error) {
-	col, ok := sortColumns[s.Field]
+func (r *Repo) List(ctx context.Context, owner string, lq ListQuery) ([]Film, error) {
+	col, ok := sortColumns[lq.Sort.Field]
 	if !ok {
 		col = sortColumns["name"]
 	}
 	dir := "ASC"
-	if s.Desc {
+	if lq.Sort.Desc {
 		dir = "DESC"
 	}
-	q := fmt.Sprintf(`SELECT %s FROM films WHERE owner = $1 ORDER BY %s %s NULLS LAST, id`, cols, col, dir)
-	rows, err := r.db.Query(ctx, q, owner)
+	where, args := "owner = $1", []any{owner}
+	if lq.Q != "" {
+		args = append(args, lq.Q)
+		where += fmt.Sprintf(" AND strpos(lower(name), lower($%d)) > 0", len(args))
+	}
+	if lq.Upcoming {
+		where += " AND release_date >= CURRENT_DATE"
+	}
+	q := fmt.Sprintf(`SELECT %s FROM films WHERE %s ORDER BY %s %s NULLS LAST, id`, cols, where, col, dir)
+	rows, err := r.db.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}

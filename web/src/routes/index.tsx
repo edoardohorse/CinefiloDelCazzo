@@ -29,12 +29,17 @@ const FILTERS = [
 
 export default function FilmList() {
   const [search, setSearch] = useSearchParams();
-  const sortKey = () => (typeof search.sort === 'string' && SORTS.some((s) => s.value === search.sort) ? search.sort : 'name.asc');
+  const q = () => (typeof search.q === 'string' ? search.q.trim() : '');
+  const upcoming = () => search.upcoming === 'true';
+  // Upcoming releases read best soonest first.
+  const defaultSort = () => (upcoming() ? 'release_date.asc' : 'name.asc');
+  const sortKey = () =>
+    typeof search.sort === 'string' && SORTS.some((s) => s.value === search.sort) ? search.sort : defaultSort();
   const filter = () => (typeof search.filter === 'string' ? search.filter : 'all');
 
   const films = createMemo(() => {
     const [field, order] = sortKey().split('.') as [SortField, SortOrder];
-    return getFilms(field, order);
+    return getFilms(field, order, q(), upcoming());
   });
 
   const visible = createMemo(() =>
@@ -66,7 +71,7 @@ export default function FilmList() {
     <main class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
       <Title>I miei film · CinefiloDelCazzo</Title>
       <div class="flex flex-wrap items-center gap-3">
-        <h1 class="me-auto text-2xl font-semibold tracking-tight">I miei film</h1>
+        <h1 class="me-auto text-2xl font-semibold tracking-tight">{upcoming() ? 'Prossime uscite' : 'I miei film'}</h1>
         <ToggleGroup
           variant="outline"
           size="sm"
@@ -79,7 +84,7 @@ export default function FilmList() {
         <Select
           items={SORTS}
           value={sortKey()}
-          onValueChange={(v: string | null) => v && setSearch({ sort: v === 'name.asc' ? undefined : v })}
+          onValueChange={(v: string | null) => v && setSearch({ sort: v === defaultSort() ? undefined : v })}
         >
           <SelectTrigger class="w-52" aria-label="Ordina per">
             <SelectValue />
@@ -98,7 +103,11 @@ export default function FilmList() {
           when={visible().length > 0}
           fallback={
             <div class="rounded-xl border border-dashed p-12 text-center text-muted-foreground">
-              {films().length === 0 ? 'Nessun film ancora. Aggiungi il primo!' : 'Nessun film corrisponde al filtro.'}
+              {q() || upcoming()
+                ? 'Nessun film corrisponde alla ricerca.'
+                : films().length === 0
+                  ? 'Nessun film ancora. Aggiungi il primo!'
+                  : 'Nessun film corrisponde al filtro.'}
             </div>
           }
         >

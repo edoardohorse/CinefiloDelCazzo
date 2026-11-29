@@ -75,8 +75,10 @@ export function errorMessage(err: unknown): string {
 export const getMe = query(() => api.get('me').json<User>(), 'me');
 
 export const getFilms = query(
-  (sort: SortField, order: SortOrder) =>
-    api.get('films', { searchParams: { sort, order } }).json<Film[]>(),
+  (sort: SortField, order: SortOrder, q = '', upcoming = false) =>
+    api
+      .get('films', { searchParams: { sort, order, ...(q && { q }), ...(upcoming && { upcoming: 'true' }) } })
+      .json<Film[]>(),
   'films',
 );
 

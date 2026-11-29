@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cinefilodelcazzo/api/internal"
 	"github.com/cinefilodelcazzo/api/internal/films"
@@ -57,7 +58,7 @@ func TestRepoIntegration(t *testing.T) {
 		t.Fatal("defaults: not in library, platforms an empty array")
 	}
 
-	list, _ := r.List(ctx, "alice", films.Sort{Field: "name"})
+	list, _ := r.List(ctx, "alice", films.ListQuery{Sort: films.Sort{Field: "name"}})
 	if len(list) != 2 || list[0].Name != "alpha" {
 		t.Fatalf("sort by name (case-insensitive) failed: %+v", list)
 	}
@@ -116,7 +117,7 @@ func TestQueue(t *testing.T) {
 		t.Fatal("unlisted, other-type and other-owner films must stay unordered")
 	}
 
-	list, _ := r.List(ctx, "alice", films.Sort{Field: "queue"})
+	list, _ := r.List(ctx, "alice", films.ListQuery{Sort: films.Sort{Field: "queue"}})
 	if list[0].ID != c || list[1].ID != a {
 		t.Fatalf("queue sort: %+v", list)
 	}
@@ -134,5 +135,46 @@ func TestQueue(t *testing.T) {
 	}
 	if pos("alice", c) != nil {
 		t.Fatal("type change must reset the position")
+	}
+}
+
+func TestRepoListFilters(t *testing.T) {
+	r, ctx := newTestRepo(t)
+	day := func(d int) *time.Time { v := time.Now().AddDate(0, 0, d); return &v }
+	for _, in := range []films.Input{
+		{Name: "Dune Parte Due", Type: films.TypeFilm, ReleaseDate: day(-30)},
+		{Name: "Dune Messiah", Type: films.TypeFilm, ReleaseDate: day(60)},
+		{Name: "Oggi", Type: films.TypeFilm, ReleaseDate: day(0)},
+		{Name: "Senza data", Type: films.TypeFilm},
+	} {
+		if _, err := r.Create(ctx, "alice", in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := r.Create(ctx, "bob", films.Input{Name: "Dune Bob", Type: films.TypeFilm, ReleaseDate: day(10)}); err != nil {
+		t.Fatal(err)
+	}
+	names := func(q films.ListQuery) string {
+		list, err := r.List(ctx, "alice", q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, f := range list {
+			out = append(out, f.Name)
+		}
+		return strings.Join(out, ",")
+	}
+	if got := names(films.ListQuery{Q: "dUNE"}); got != "Dune Messiah,Dune Parte Due" {
+		t.Fatalf("title search: %s", got)
+	}
+	if got := names(films.ListQuery{Q: "%"}); got != "" {
+		t.Fatalf("q must be literal, not a LIKE pattern: %s", got)
+	}
+	if got := names(films.ListQuery{Upcoming: true, Sort: films.Sort{Field: "release_date"}}); got != "Oggi,Dune Messiah" {
+		t.Fatalf("upcoming: %s", got)
+	}
+	if got := names(films.ListQuery{Upcoming: true, Q: "dune"}); got != "Dune Messiah" {
+		t.Fatalf("upcoming + title: %s", got)
 	}
 }

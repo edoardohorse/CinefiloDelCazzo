@@ -80,3 +80,12 @@ type Sort struct {
 	Field string // name | release_date | created_at
 	Desc  bool
 }
+
+// ListQuery selects and orders the films returned by List.
+type ListQuery struct {
+	Sort Sort
+	// Q keeps only films whose name contains it (case-insensitive); empty means all.
+	Q string
+	// Upcoming keeps only films releasing today or later.
+	Upcoming bool
+}

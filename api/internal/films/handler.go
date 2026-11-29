@@ -25,7 +25,7 @@ var allowedMIME = map[string]bool{"image/jpeg": true, "image/png": true, "image/
 
 // Store is the persistence interface used by the handlers.
 type Store interface {
-	List(ctx context.Context, owner string, s Sort) ([]Film, error)
+	List(ctx context.Context, owner string, q ListQuery) ([]Film, error)
 	Get(ctx context.Context, owner string, id int64) (Film, error)
 	Create(ctx context.Context, owner string, in Input) (Film, error)
 	Update(ctx context.Context, owner string, id int64, in Input) (Film, error)
@@ -148,7 +148,12 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "invalid sort field")
 		return
 	}
-	list, err := h.store.List(r.Context(), owner(r), s)
+	q := ListQuery{
+		Sort:     s,
+		Q:        strings.TrimSpace(r.URL.Query().Get("q")),
+		Upcoming: r.URL.Query().Get("upcoming") == "true",
+	}
+	list, err := h.store.List(r.Context(), owner(r), q)
 	if err != nil {
 		h.fail(w, r, err)
 		return

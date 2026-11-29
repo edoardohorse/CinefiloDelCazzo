@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -29,12 +30,12 @@ func newMem() *memStore {
 	return &memStore{owners: map[int64]string{}, films: map[int64]films.Film{}, thumbs: map[int64]films.Thumbnail{}}
 }
 
-func (m *memStore) List(_ context.Context, owner string, _ films.Sort) ([]films.Film, error) {
+func (m *memStore) List(_ context.Context, owner string, q films.ListQuery) ([]films.Film, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := []films.Film{}
 	for id, f := range m.films {
-		if m.owners[id] == owner {
+		if m.owners[id] == owner && strings.Contains(strings.ToLower(f.Name), strings.ToLower(q.Q)) {
 			out = append(out, f)
 		}
 	}
@@ -237,6 +238,12 @@ func TestCRUDAndIsolation(t *testing.T) {
 	}
 	if rec := do(t, h, "DELETE", path, "bob", nil, ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("bob deleting alice's film: got %d", rec.Code)
+	}
+	if rec := do(t, h, "GET", "/api/films?q=+LUP+", "alice", nil, ""); !strings.Contains(rec.Body.String(), "Lupin") {
+		t.Fatalf("q must match the title (trimmed, case-insensitive): %s", rec.Body)
+	}
+	if rec := do(t, h, "GET", "/api/films?q=zzz", "alice", nil, ""); rec.Body.String() != "[]\n" {
+		t.Fatalf("q=zzz should match nothing, got %s", rec.Body)
 	}
 	rec = do(t, h, "GET", "/api/films", "bob", nil, "")
 	if rec.Body.String() != "[]\n" {

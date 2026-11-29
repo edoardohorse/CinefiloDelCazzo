@@ -1,5 +1,6 @@
 import { Title } from '@solidjs/meta';
 import { createMemo, Errored, Loading } from 'solid-js';
+import SearchBox from '~/components/SearchBox';
 import { Button } from '~/components/ui/button';
 import { Spinner } from '~/components/ui/spinner';
 import { Toaster } from '~/components/ui/toast';
@@ -42,14 +43,17 @@ export default function App() {
         <>
           <Title>CinefiloDelCazzo</Title>
           <header class="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-            <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+            <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <a href={paths()} class="text-lg font-semibold tracking-tight">
                 🎬 CinefiloDelCazzo
               </a>
               <a href={paths.queue()} class="text-sm text-muted-foreground hover:text-foreground">
                 Da vedere
               </a>
-              <div class="ms-auto">
+              <div class="order-last w-full md:order-none md:ms-auto md:w-96">
+                <SearchBox />
+              </div>
+              <div class="ms-auto md:ms-0">
                 <Errored fallback={null}>
                   <Loading fallback={null}>
                     <UserMenu />
