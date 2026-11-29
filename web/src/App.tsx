@@ -46,6 +46,9 @@ export default function App() {
               <a href={paths()} class="text-lg font-semibold tracking-tight">
                 🎬 Cinefilo
               </a>
+              <a href={paths.queue()} class="text-sm text-muted-foreground hover:text-foreground">
+                Da vedere
+              </a>
               <div class="ms-auto">
                 <Errored fallback={null}>
                   <Loading fallback={null}>

@@ -34,6 +34,8 @@ export interface Film {
   /** TMDB title the film was picked from; its platforms are re-checked when the film is opened. */
   tmdbId: number | null;
   tmdbType: 'movie' | 'tv' | null;
+  /** Position in the watch queue of its type; null when not ordered yet. */
+  queuePos: number | null;
   thumbnailUrl: string | null;
   createdAt: string;
   updatedAt: string;
@@ -45,7 +47,7 @@ export interface User {
   name: string;
 }
 
-export type SortField = 'name' | 'release_date' | 'created_at';
+export type SortField = 'name' | 'release_date' | 'created_at' | 'queue';
 export type SortOrder = 'asc' | 'desc';
 
 const api = ky.create({
@@ -94,6 +96,12 @@ export async function updateFilm(id: number, body: FormData) {
   const film = await api.put(`films/${id}`, { body }).json<Film>();
   await refreshFilms();
   return film;
+}
+
+/** Saves the watch order of one type: `ids` first to last. */
+export async function reorderQueue(type: FilmType, ids: number[]) {
+  await api.put(`queue/${type}`, { json: { ids } });
+  await refreshFilms();
 }
 
 export async function setSeen(id: number, seen: boolean) {

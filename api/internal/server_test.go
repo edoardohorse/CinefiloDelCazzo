@@ -92,6 +92,25 @@ func (m *memStore) SetPlatforms(_ context.Context, owner string, id int64, platf
 	return f, nil
 }
 
+func (m *memStore) Reorder(_ context.Context, owner string, t films.Type, ids []int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id, f := range m.films {
+		if m.owners[id] == owner && f.Type == t {
+			f.QueuePos = nil
+			m.films[id] = f
+		}
+	}
+	for i, id := range ids {
+		if f, ok := m.films[id]; ok && m.owners[id] == owner && f.Type == t {
+			pos := i + 1
+			f.QueuePos = &pos
+			m.films[id] = f
+		}
+	}
+	return nil
+}
+
 func (m *memStore) SetSeen(_ context.Context, owner string, id int64, seen bool) (films.Film, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -384,5 +403,33 @@ func TestOpeningFilmRefreshesPlatforms(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &f)
 	if rec.Code != http.StatusOK || len(f.Platforms) != 1 || f.Platforms[0] != "Disney+" {
 		t.Fatalf("TMDB down: %d %+v", rec.Code, f.Platforms)
+	}
+}
+
+func TestReorderRoute(t *testing.T) {
+	store := newMem()
+	h := NewRouter(store, tmdb.New(""), loopback, "")
+	for _, name := range []string{"a", "b"} {
+		body, ct := filmForm(t, name, nil) // anime
+		if rec := do(t, h, "POST", "/api/films", "alice", body, ct); rec.Code != http.StatusCreated {
+			t.Fatalf("create: %d", rec.Code)
+		}
+	}
+	if rec := do(t, h, "PUT", "/api/queue/anime", "alice", bytes.NewBufferString(`{"ids":[2,1]}`), "application/json"); rec.Code != http.StatusNoContent {
+		t.Fatalf("reorder: %d %s", rec.Code, rec.Body)
+	}
+	if p := store.films[2].QueuePos; p == nil || *p != 1 {
+		t.Fatalf("film 2 should be first: %v", p)
+	}
+	if rec := do(t, h, "PUT", "/api/queue/anime", "bob", bytes.NewBufferString(`{"ids":[1,2]}`), "application/json"); rec.Code != http.StatusNoContent {
+		t.Fatalf("bob reorder: %d", rec.Code)
+	}
+	if p := store.films[2].QueuePos; p == nil || *p != 1 {
+		t.Fatal("bob must not reorder alice's queue")
+	}
+	for path, body := range map[string]string{"/api/queue/cartoon": `{"ids":[]}`, "/api/queue/anime": `{}`} {
+		if rec := do(t, h, "PUT", path, "alice", bytes.NewBufferString(body), "application/json"); rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s %s: got %d", path, body, rec.Code)
+		}
 	}
 }

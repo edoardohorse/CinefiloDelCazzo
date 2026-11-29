@@ -29,18 +29,20 @@ func (d Date) MarshalJSON() ([]byte, error) {
 }
 
 type Film struct {
-	ID           int64     `json:"id"`
-	Name         string    `json:"name"`
-	Description  *string   `json:"description"`
-	Type         Type      `json:"type"`
-	ReleaseDate  *Date     `json:"releaseDate"`
-	EndDate      *Date     `json:"endDate"`
-	Links        []string  `json:"links"`
-	Seen         bool      `json:"seen"`
-	InLibrary    bool      `json:"inLibrary"`
-	Platforms    []string  `json:"platforms"`
-	TMDBID       *int64    `json:"tmdbId"`
-	TMDBType     *string   `json:"tmdbType"`
+	ID          int64    `json:"id"`
+	Name        string   `json:"name"`
+	Description *string  `json:"description"`
+	Type        Type     `json:"type"`
+	ReleaseDate *Date    `json:"releaseDate"`
+	EndDate     *Date    `json:"endDate"`
+	Links       []string `json:"links"`
+	Seen        bool     `json:"seen"`
+	InLibrary   bool     `json:"inLibrary"`
+	Platforms   []string `json:"platforms"`
+	TMDBID      *int64   `json:"tmdbId"`
+	TMDBType    *string  `json:"tmdbType"`
+	// QueuePos orders the unseen films of one type; nil means not ordered yet.
+	QueuePos     *int      `json:"queuePos"`
 	ThumbnailURL *string   `json:"thumbnailUrl"`
 	CreatedAt    time.Time `json:"createdAt"`
 	UpdatedAt    time.Time `json:"updatedAt"`

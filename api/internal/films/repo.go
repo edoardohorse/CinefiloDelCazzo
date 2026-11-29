@@ -28,10 +28,11 @@ var sortColumns = map[string]string{
 	"name":         "lower(name)",
 	"release_date": "release_date",
 	"created_at":   "created_at",
+	"queue":        "queue_pos",
 }
 
 const cols = `id, name, description, type, release_date, end_date, links, seen,
-	in_library, platforms, tmdb_id, tmdb_type, thumbnail IS NOT NULL, created_at, updated_at`
+	in_library, platforms, tmdb_id, tmdb_type, queue_pos, thumbnail IS NOT NULL, created_at, updated_at`
 
 func (r *Repo) scan(row pgx.Row) (Film, error) {
 	var (
@@ -40,7 +41,7 @@ func (r *Repo) scan(row pgx.Row) (Film, error) {
 		hasThumb bool
 	)
 	err := row.Scan(&f.ID, &f.Name, &f.Description, &f.Type, &rel, &end, &f.Links, &f.Seen,
-		&f.InLibrary, &f.Platforms, &f.TMDBID, &f.TMDBType, &hasThumb, &f.CreatedAt, &f.UpdatedAt)
+		&f.InLibrary, &f.Platforms, &f.TMDBID, &f.TMDBType, &f.QueuePos, &hasThumb, &f.CreatedAt, &f.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return f, ErrNotFound
 	}
@@ -133,6 +134,7 @@ func (r *Repo) Update(ctx context.Context, owner string, id int64, in Input) (Fi
 	}
 	f, err := r.scan(r.db.QueryRow(ctx, `
 		UPDATE films SET
+			queue_pos = CASE WHEN $9 OR type <> $5 THEN NULL ELSE queue_pos END,
 			name = $3, description = $4, type = $5, release_date = $6, end_date = $7, links = $8, seen = $9,
 			in_library = $13, platforms = $14, tmdb_id = $15, tmdb_type = $16,
 			thumbnail      = CASE WHEN $12 THEN NULL WHEN $10::bytea IS NOT NULL THEN $10 ELSE thumbnail END,
@@ -148,7 +150,8 @@ func (r *Repo) Update(ctx context.Context, owner string, id int64, in Input) (Fi
 
 func (r *Repo) SetSeen(ctx context.Context, owner string, id int64, seen bool) (Film, error) {
 	return r.scan(r.db.QueryRow(ctx,
-		`UPDATE films SET seen = $3, updated_at = now() WHERE owner = $1 AND id = $2 RETURNING `+cols,
+		`UPDATE films SET seen = $3, queue_pos = CASE WHEN $3 THEN NULL ELSE queue_pos END,
+			updated_at = now() WHERE owner = $1 AND id = $2 RETURNING `+cols,
 		owner, id, seen))
 }
 
@@ -157,6 +160,30 @@ func (r *Repo) SetPlatforms(ctx context.Context, owner string, id int64, platfor
 	return r.scan(r.db.QueryRow(ctx,
 		`UPDATE films SET platforms = $3 WHERE owner = $1 AND id = $2 RETURNING `+cols,
 		owner, id, linksOrEmpty(platforms)))
+}
+
+// Reorder sets the queue of one type to ids, in order; the owner's other films of
+// that type lose their position. Ids of other owners or types are ignored.
+func (r *Repo) Reorder(ctx context.Context, owner string, t Type, ids []int64) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after Commit
+	if _, err := tx.Exec(ctx, `
+		UPDATE films SET queue_pos = NULL
+		WHERE owner = $1 AND type = $2 AND queue_pos IS NOT NULL AND NOT (id = ANY($3))`,
+		owner, t, ids); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE films SET queue_pos = o.pos
+		FROM unnest($3::bigint[]) WITH ORDINALITY AS o(id, pos)
+		WHERE films.owner = $1 AND films.type = $2 AND films.id = o.id`,
+		owner, t, ids); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (r *Repo) Delete(ctx context.Context, owner string, id int64) error {

@@ -15,6 +15,7 @@ const SORTS = [
   { value: 'release_date.desc', label: 'Uscita: più recenti' },
   { value: 'release_date.asc', label: 'Uscita: meno recenti' },
   { value: 'created_at.desc', label: 'Aggiunti di recente' },
+  { value: 'queue.asc', label: 'Ordine di visione' },
 ];
 
 const FILTERS = [

@@ -31,6 +31,7 @@ type Store interface {
 	Update(ctx context.Context, owner string, id int64, in Input) (Film, error)
 	SetSeen(ctx context.Context, owner string, id int64, seen bool) (Film, error)
 	SetPlatforms(ctx context.Context, owner string, id int64, platforms []string) (Film, error)
+	Reorder(ctx context.Context, owner string, t Type, ids []int64) error
 	Delete(ctx context.Context, owner string, id int64) error
 	Thumbnail(ctx context.Context, owner string, id int64) (Thumbnail, error)
 }
@@ -114,6 +115,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Put("/films/{id}", h.update)
 	r.Patch("/films/{id}/seen", h.setSeen)
 	r.Delete("/films/{id}", h.delete)
+	r.Put("/queue/{type}", h.reorder)
 	r.Get("/films/{id}/thumbnail", h.thumbnail)
 }
 
@@ -215,6 +217,33 @@ func (h *Handler) setSeen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, f)
+}
+
+// maxQueue bounds the ids accepted by one reorder.
+const maxQueue = 1000
+
+func (h *Handler) reorder(w http.ResponseWriter, r *http.Request) {
+	t := Type(chi.URLParam(r, "type"))
+	if !t.Valid() {
+		httpx.Error(w, http.StatusBadRequest, "type must be film, series or anime")
+		return
+	}
+	var body struct {
+		IDs []int64 `json:"ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.IDs == nil {
+		httpx.Error(w, http.StatusBadRequest, `body must be {"ids": [...]}`)
+		return
+	}
+	if len(body.IDs) > maxQueue {
+		httpx.Error(w, http.StatusBadRequest, "too many ids")
+		return
+	}
+	if err := h.store.Reorder(r.Context(), owner(r), t, body.IDs); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
