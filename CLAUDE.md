@@ -62,3 +62,18 @@ Run a single test:
 - **`.env`** (git-ignored, template `.env.default`): `DATABASE_URL`, `PUBLIC_BASE_PATH` and `TMDB_API_TOKEN`.
 - **`DATABASE_URL`** comes from `make db-url NOME=cinefilo` in the infra repo, plus `&pool_max_conns=3`, because the shared Postgres allows only a few connections for all apps.
 - **Users, gateway routes and access rules** live in the infra repo (`caddy/sites/cinefilo.caddy`, `authelia/configuration.yml`).
+
+## Commits
+
+Whenever a commit is requested, make it with **better-commits** (config in `.better-commits.json`), never with plain `git commit`. Stage the files first, then run it non-interactively:
+
+```bash
+better-commits --no-interactive --type <feat|fix|docs|refactor|perf|test|build|ci|chore> \
+  --scope <web|api|db|deploy|docs> --ticket <CDC-NN> --title "<imperative summary>" \
+  --body "<why>" --custom-footer "Co-Authored-By: ..."
+```
+
+- The result looks like `feat(web): [CDC-02] add header searchbox`.
+- `--ticket` is the `status.md` ID. Leave it out when the change belongs to no ticket.
+- `--dry-run` previews the message.
+- When a commit closes a ticket, set it to `FATTO` in `status.md` in the same commit.

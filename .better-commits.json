@@ -1,0 +1,29 @@
+{
+  "check_status": false,
+  "commit_type": {
+    "initial_value": "feat",
+    "infer_type_from_branch": true
+  },
+  "commit_scope": {
+    "custom_scope": false,
+    "initial_value": "web",
+    "options": [
+      { "value": "web", "label": "web", "hint": "SolidJS SPA" },
+      { "value": "api", "label": "api", "hint": "Go REST API" },
+      { "value": "db", "label": "db", "hint": "Migrations" },
+      { "value": "deploy", "label": "deploy", "hint": "Dockerfile, compose, Makefile" },
+      { "value": "docs", "label": "docs", "hint": "CLAUDE.md, docs/, status.md" },
+      { "value": "", "label": "none" }
+    ]
+  },
+  "check_ticket": {
+    "infer_ticket": true,
+    "confirm_ticket": true,
+    "add_to_title": true,
+    "prepend_hashtag": "Never",
+    "surround": "[]",
+    "title_position": "start"
+  },
+  "commit_title": { "max_size": 72 },
+  "confirm_commit": true
+}
