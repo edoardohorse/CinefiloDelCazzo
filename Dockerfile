@@ -1,33 +1,22 @@
-FROM node:24.0.0-alpine
-
-# Install SQLite with proper configuration
-RUN apk add --no-cache \
-    sqlite \
-    sqlite-dev \
-    && mkdir -p /var/tmp
-
-WORKDIR /app
-
-# Copy package files
-COPY package*.json ./
-
-# Install dependencies (don't use --only=production to include dev deps for debugging)
+# Cinefilo: un solo binario Go con il frontend SolidJS incorporato.
+FROM node:24-alpine AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
 RUN npm ci
+COPY web/ ./
+# Percorso pubblico dietro il gateway condiviso (https://<dominio>/cinefilo/).
+ARG CINEFILO_BASE=/cinefilo/
+RUN CINEFILO_BASE=$CINEFILO_BASE npm run build
 
-# Copy source code
-COPY . .
+FROM golang:1.26-alpine AS api
+WORKDIR /src
+COPY api/go.mod api/go.sum ./
+RUN go mod download
+COPY api/ ./
+COPY --from=web /web/dist/client/ ./internal/webui/static/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/cinefilo ./cmd/api
 
-# Build the application
-RUN npm run build
-
-# Create data directory with proper permissions
-RUN mkdir -p /app/data && \
-    chmod 755 /app/data && \
-    chown -R node:node /app
-
-# Switch to non-root user
-USER node
-
-EXPOSE 3000
-
-CMD ["node", "--max-old-space-size=256", "dist/server.js"]
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=api /out/cinefilo /usr/local/bin/cinefilo
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/cinefilo"]

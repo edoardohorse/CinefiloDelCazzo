@@ -1,33 +1,29 @@
+# Produzione: solo l'app. Gateway HTTPS, login (Authelia + LLDAP) e Postgres
+# stanno nel repo edoardohorse_infra, che crea le rete usata qui sotto.
+# Procedura: docs/deploy.md.
+
+name: cinefilo
+
 services:
-  postgres:
-    image: postgres:16-alpine  # Minimal ~150MB image [citation:6]
-    environment:
-      POSTGRES_DB: mydb
-      POSTGRES_USER: root
-      POSTGRES_PASSWORD: root
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U root -d mydb"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  postgrest:
-    image: postgrest/postgrest:latest
-    environment:
-      PGRST_DB_URI: postgresql://root:root@postgres:5432/mydb
-      PGRST_DB_SCHEMA: public
-      PGRST_DB_ANON_ROLE: root
-      PGRST_SERVER_PORT: 3000
-    ports:
-      - "3000:3000"
-    depends_on:
-      postgres:
-        condition: service_healthy
+  cinefilo:
+    image: cinefilo:${CINEFILO_COMMIT:-latest}
+    build:
+      context: .
+      args:
+        CINEFILO_BASE: ${PUBLIC_BASE_PATH:-/cinefilo}/
     restart: unless-stopped
+    environment:
+      # Da `make db-url NOME=cinefilo` nel repo infra; pool piccolo (Postgres condiviso).
+      DATABASE_URL: ${DATABASE_URL:?imposta DATABASE_URL in .env}
+      PUBLIC_BASE_PATH: ${PUBLIC_BASE_PATH:-/cinefilo}
+      # Solo il gateway (IP fisso sulla rete infra_cinefilo) può impostare Remote-User.
+      TRUSTED_PROXY: 172.31.12.10/32
+      TMDB_API_TOKEN: ${TMDB_API_TOKEN:-}
+    networks:
+      cinefilo:
+        aliases: [cinefilo]
 
-volumes:
-  postgres_data:
+networks:
+  cinefilo:
+    name: infra_cinefilo
+    external: true
