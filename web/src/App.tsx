@@ -1,7 +1,16 @@
 import { Title } from '@solidjs/meta';
-import { createMemo, Errored, Loading } from 'solid-js';
+import { createMemo, Errored, Loading, Show } from 'solid-js';
 import SearchBox from '~/components/SearchBox';
-import { Button } from '~/components/ui/button';
+import { Button, buttonVariants } from '~/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import { Spinner } from '~/components/ui/spinner';
 import { Toaster } from '~/components/ui/toast';
 import { errorMessage, getMe } from '~/lib/api';
@@ -17,13 +26,30 @@ function logoutUrl() {
 
 function UserMenu() {
   const me = createMemo(() => getMe());
+  const name = () => me().name || me().username;
   return (
-    <div class="flex items-center gap-3 text-sm">
-      <span class="hidden text-muted-foreground sm:inline">{me().name || me().username}</span>
-      <Button as="a" href={logoutUrl()} target="_self" variant="ghost" size="sm">
-        Esci
-      </Button>
-    </div>
+    <DropdownMenu>
+      {/* On small screens only the initial fits; the full name is in the menu. */}
+      <DropdownMenuTrigger
+        class={buttonVariants({ variant: 'ghost', size: 'sm', class: 'gap-2' })}
+        aria-label={`Account di ${name()}`}
+      >
+        <span class="flex size-6 items-center justify-center rounded-full bg-primary text-xs font-semibold uppercase text-primary-foreground">
+          {name().slice(0, 1)}
+        </span>
+        <span class="hidden max-w-40 truncate text-muted-foreground sm:inline">{name()}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" class="min-w-48">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            <span class="block truncate text-sm text-foreground">{name()}</span>
+            <Show when={me().email}>{(email) => <span class="block truncate">{email()}</span>}</Show>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem render={(p) => <a {...p} href={logoutUrl()} target="_self" />}>Esci</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
