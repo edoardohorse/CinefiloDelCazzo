@@ -27,7 +27,7 @@ export default function FilmCard(props: { film: Film; onToggleSeen: (film: Film)
         <a href={paths.films(props.film.id)} class="line-clamp-2 font-medium leading-snug hover:underline">
           {props.film.name}
         </a>
-        <div class="mt-auto flex items-center gap-2">
+        <div class="mt-auto flex flex-wrap items-center gap-1.5">
           <Badge variant="secondary">{TYPE_LABELS[props.film.type]}</Badge>
           <Show when={props.film.inLibrary}>
             <Badge variant="outline" title="In libreria">📚</Badge>
@@ -35,16 +35,17 @@ export default function FilmCard(props: { film: Film; onToggleSeen: (film: Film)
           <Show when={year(props.film.releaseDate)}>
             {(y) => <span class="text-xs text-muted-foreground">{y()}</span>}
           </Show>
-          <Button
-            class="ms-auto"
-            size="sm"
-            variant={props.film.seen ? 'secondary' : 'outline'}
-            aria-pressed={props.film.seen ? "true" : "false"}
-            onClick={() => props.onToggleSeen(props.film)}
-          >
-            {props.film.seen ? 'Visto ✓' : 'Da vedere'}
-          </Button>
         </div>
+        {/* Own full-width row: beside the badges it was clipped on narrow cards. */}
+        <Button
+          class="w-full"
+          size="sm"
+          variant={props.film.seen ? 'secondary' : 'outline'}
+          aria-pressed={props.film.seen ? "true" : "false"}
+          onClick={() => props.onToggleSeen(props.film)}
+        >
+          {props.film.seen ? 'Visto ✓' : 'Da vedere'}
+        </Button>
       </div>
     </article>
   );
