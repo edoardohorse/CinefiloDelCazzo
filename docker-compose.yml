@@ -11,6 +11,7 @@ services:
       context: .
       args:
         CINEFILO_BASE: ${PUBLIC_BASE_PATH:-/cinefilodelcazzo}/
+        CINEFILO_COMMIT: ${CINEFILO_COMMIT:-dev}
     restart: unless-stopped
     environment:
       # Da `make db-url NOME=cinefilo` nel repo infra; pool piccolo (Postgres condiviso).

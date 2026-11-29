@@ -13,7 +13,7 @@ import {
 } from '~/components/ui/dropdown-menu';
 import { Spinner } from '~/components/ui/spinner';
 import { Toaster } from '~/components/ui/toast';
-import { errorMessage, getMe } from '~/lib/api';
+import { errorMessage, getApiVersion, getMe } from '~/lib/api';
 import { useViewTransitions } from '~/lib/viewTransition';
 import { paths, Router } from './router';
 import './App.css';
@@ -22,6 +22,19 @@ import './App.css';
 function logoutUrl() {
   const auth = import.meta.env.VITE_AUTH_URL ?? `${location.origin}/auth`;
   return `${auth}/logout?rd=${encodeURIComponent(location.origin + import.meta.env.BASE_URL)}`;
+}
+
+/** Web and API commits; a mismatch means the browser runs an old build. */
+function Version() {
+  const api = createMemo(() => getApiVersion());
+  return (
+    <span class="shrink-0 font-mono" title="Versione del sito · versione delle API">
+      web {__WEB_COMMIT__} · api{' '}
+      <Errored fallback="?">
+        <Loading fallback="…">{api().commit}</Loading>
+      </Errored>
+    </span>
+  );
 }
 
 function UserMenu() {
@@ -107,7 +120,8 @@ export default function App() {
               {props.children}
             </Loading>
           </Errored>
-          <footer class="mx-auto max-w-6xl px-4 py-8 text-xs text-muted-foreground">
+          <footer class="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-x-6 gap-y-2 px-4 py-8 text-xs text-muted-foreground">
+            <p>
             Dati e copertine da{' '}
             <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">
               TMDB
@@ -118,6 +132,8 @@ export default function App() {
               JustWatch
             </a>
             .
+            </p>
+            <Version />
           </footer>
           <Toaster />
         </>

@@ -18,7 +18,7 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 | CDC-12 | Icona della webapp | web | FATTO |
 | CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | TODO |
 | CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | TODO |
-| CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | TODO |
+| CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | FATTO |
 
 ## CDC-01 · Rinomina in CinefiloDelCazzo
 - Nome visibile (title, header, footer) → "CinefiloDelCazzo".

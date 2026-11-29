@@ -6,7 +6,9 @@ RUN npm ci
 COPY web/ ./
 # Percorso pubblico dietro il gateway condiviso (https://<dominio>/cinefilodelcazzo/).
 ARG CINEFILO_BASE=/cinefilodelcazzo/
-RUN CINEFILO_BASE=$CINEFILO_BASE npm run build
+# Short commit shown in the footer (.git is not in the build context: make prod-up passes it).
+ARG CINEFILO_COMMIT=dev
+RUN CINEFILO_BASE=$CINEFILO_BASE CINEFILO_COMMIT=$CINEFILO_COMMIT npm run build
 
 FROM golang:1.26-alpine AS api
 WORKDIR /src
@@ -14,7 +16,10 @@ COPY api/go.mod api/go.sum ./
 RUN go mod download
 COPY api/ ./
 COPY --from=web /web/dist/client/ ./internal/webui/static/
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/cinefilo ./cmd/api
+ARG CINEFILO_COMMIT=dev
+RUN CGO_ENABLED=0 go build -trimpath \
+    -ldflags="-s -w -X github.com/cinefilodelcazzo/api/internal/version.Commit=$CINEFILO_COMMIT" \
+    -o /out/cinefilo ./cmd/api
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=api /out/cinefilo /usr/local/bin/cinefilo

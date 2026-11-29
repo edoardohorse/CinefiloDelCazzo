@@ -13,6 +13,7 @@ import (
 	"github.com/cinefilodelcazzo/api/internal/films"
 	"github.com/cinefilodelcazzo/api/internal/httpx"
 	"github.com/cinefilodelcazzo/api/internal/tmdb"
+	"github.com/cinefilodelcazzo/api/internal/version"
 	"github.com/cinefilodelcazzo/api/internal/webui"
 )
 
@@ -24,6 +25,9 @@ func NewRouter(store films.Store, lookup *tmdb.Client, trusted []netip.Prefix, d
 	r.Route("/api", func(r chi.Router) {
 		r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 			httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		})
+		r.Get("/version", func(w http.ResponseWriter, _ *http.Request) {
+			httpx.JSON(w, http.StatusOK, map[string]string{"commit": version.Commit})
 		})
 		r.Group(func(r chi.Router) {
 			r.Use(auth.Middleware(trusted, devUser))
