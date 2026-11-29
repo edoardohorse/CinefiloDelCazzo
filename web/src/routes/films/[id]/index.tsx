@@ -3,6 +3,7 @@ import { useNavigate } from '@solidjs/router';
 import { defineFileRoute } from '@solidjs/router/fs';
 import type { RouteProps } from '@solidjs/router';
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import CoverBackdrop from '~/components/CoverBackdrop';
 import { year } from '~/components/FilmCard';
 import {
   AlertDialog,
@@ -55,6 +56,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
   return (
     <main class="mx-auto w-full max-w-4xl px-4 py-8">
       <Title>{`${film().name} · CinefiloDelCazzo`}</Title>
+      <CoverBackdrop src={film().thumbnailUrl} />
       <a href={paths()} class="text-sm text-muted-foreground hover:text-foreground">
         ← Tutti i film
       </a>

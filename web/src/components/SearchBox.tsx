@@ -1,6 +1,6 @@
 // Inline SVG icons from Lucide (https://lucide.dev), ISC License, Copyright (c) Lucide Icons and Contributors.
 import { useMatch, useNavigate, useSearchParams } from '@solidjs/router';
-import { onCleanup } from 'solid-js';
+import { onSettled } from 'solid-js';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '~/components/ui/input-group';
 import { paths } from '~/router';
 
@@ -29,7 +29,7 @@ export default function SearchBox() {
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(timer));
+  onSettled(() => () => clearTimeout(timer));
   function onInput(value: string) {
     clearTimeout(timer);
     timer = setTimeout(() => apply({ q: value, upcoming: upcoming() }), 250);
