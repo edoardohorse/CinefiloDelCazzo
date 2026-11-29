@@ -2,6 +2,7 @@ import { Show } from 'solid-js';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { type Film, TYPE_LABELS } from '~/lib/api';
+import { vtName } from '~/lib/viewTransition';
 import { paths } from '~/router';
 
 export function year(date: string | null) {
@@ -20,11 +21,11 @@ export default function FilmCard(props: { film: Film; onToggleSeen: (film: Film)
             </div>
           }
         >
-          {(src) => <img src={src()} alt="" loading="lazy" class="size-full object-cover" />}
+          {(src) => <img src={src()} alt="" loading="lazy" class="size-full object-cover" style={{ 'view-transition-name': vtName.cover(props.film.id) }} />}
         </Show>
       </a>
       <div class="flex flex-1 flex-col gap-2 p-3">
-        <a href={paths.films(props.film.id)} class="line-clamp-2 font-medium leading-snug hover:underline">
+        <a href={paths.films(props.film.id)} class="line-clamp-2 font-medium leading-snug hover:underline" style={{ 'view-transition-name': vtName.title(props.film.id) }}>
           {props.film.name}
         </a>
         <div class="mt-auto flex flex-wrap items-center gap-1.5">

@@ -7,7 +7,7 @@ Legenda: `TODO` · `IN CORSO` · `FATTO`
 | CDC-01 | Rinomina app in CinefiloDelCazzo + rotta infra | web, api, infra | FATTO |
 | CDC-02 | Searchbox in alto (titolo / prossime uscite) | web, api | FATTO |
 | CDC-03 | Fix card film: badge "Da vedere" clippato | web | FATTO |
-| CDC-04 | Animazioni View Transitions | web | TODO |
+| CDC-04 | Animazioni View Transitions | web | FATTO |
 | CDC-05 | Background sfocato dai colori della copertina | web | TODO |
 | CDC-06 | Nuovo layout pagina film + menu azioni (3 dots) | web | TODO |
 | CDC-07 | user-select: none tranne titoli, descrizioni, link | web | TODO |

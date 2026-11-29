@@ -18,6 +18,7 @@ import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { toast } from '~/components/ui/toast';
 import { deleteFilm, errorMessage, getFilm, setSeen, TYPE_LABELS } from '~/lib/api';
+import { vtName } from '~/lib/viewTransition';
 import { paths } from '~/router';
 
 export const route = defineFileRoute('/films/:id', {
@@ -60,7 +61,12 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
       <div class="mt-4 grid gap-8 md:grid-cols-[16rem_1fr]">
         <div class="aspect-[2/3] overflow-hidden rounded-xl border bg-muted">
           <Show when={film().thumbnailUrl}>
-            {(src) => <img src={src()} alt={`Copertina di ${film().name}`} class="size-full object-cover" />}
+            {(src) => <img
+                src={src()}
+                alt={`Copertina di ${film().name}`}
+                class="size-full object-cover"
+                style={{ 'view-transition-name': vtName.cover(film().id) }}
+              />}
           </Show>
         </div>
         <div class="flex flex-col gap-4">
@@ -73,7 +79,7 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
               <Badge variant="outline">In libreria</Badge>
             </Show>
           </div>
-          <h1 class="text-3xl font-semibold tracking-tight">
+          <h1 class="text-3xl font-semibold tracking-tight" style={{ 'view-transition-name': vtName.title(film().id) }}>
             {film().name}
             <Show when={year(film().releaseDate)}>
               {(y) => <span class="ms-2 font-normal text-muted-foreground">({y()})</span>}

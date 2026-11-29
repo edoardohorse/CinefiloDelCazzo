@@ -5,6 +5,7 @@ import { Button } from '~/components/ui/button';
 import { Spinner } from '~/components/ui/spinner';
 import { Toaster } from '~/components/ui/toast';
 import { errorMessage, getMe } from '~/lib/api';
+import { useViewTransitions } from '~/lib/viewTransition';
 import { paths, Router } from './router';
 import './App.css';
 
@@ -26,6 +27,12 @@ function UserMenu() {
   );
 }
 
+/** Renders nothing: installs router-scoped behaviour that needs the router context. */
+function RouterEffects() {
+  useViewTransitions();
+  return null;
+}
+
 function PageError(props: { error: unknown; reset: () => void }) {
   return (
     <main class="mx-auto flex max-w-md flex-col items-center gap-4 px-4 py-16 text-center">
@@ -42,6 +49,7 @@ export default function App() {
       {(props) => (
         <>
           <Title>CinefiloDelCazzo</Title>
+          <RouterEffects />
           <header class="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
             <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <a href={paths()} class="text-lg font-semibold tracking-tight">
