@@ -21,7 +21,7 @@ Versioni: ogni ticket appartiene a una release. Quando tutti i ticket di una ver
 | CDC-13 | URL dei film con lo slug del titolo invece dell'id | web, api, db | v1.1.0 | FATTO |
 | CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | v1.2.0 | TODO |
 | CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | v1.0.0 | FATTO |
-| CDC-16 | Sblocco dell'account con l'impronta digitale (passkey) | infra, docs | v1.1.0 | IN CORSO |
+| CDC-16 | Sblocco dell'account con l'impronta digitale (passkey) | infra, docs | v1.2.0 | IN CORSO |
 | CDC-17 | Ricerca TMDB anche nella modifica dei film esistenti | web | v1.1.0 | FATTO |
 
 ## CDC-01 · Rinomina in CinefiloDelCazzo
@@ -133,6 +133,13 @@ Versioni: ogni ticket appartiene a una release. Quando tutti i ticket di una ver
   - funziona anche dall'app installata (CDC-10), visto che il login si apre fuori dallo scope;
   - la durata della sessione Authelia (`remember_me`), per non chiedere l'impronta troppo spesso;
   - la regola di accesso: le passkey contano come un fattore o due (`one_factor` / `two_factor`).
+- **Stato (2026-11-29)** — infra `2bda2c1`, `ea830bc`, `4f0fa91`:
+  - Authelia 4.39 configurato: `enable_passkey_login`, criteri `preferred`, `attestation_conveyance_preference: none`,
+    sessioni 1d/1w/1M, regola segnaposto `two_factor` (senza, le impostazioni non mostrano la registrazione WebAuthn).
+  - La registrazione riesce ma la passkey finisce nel gestore Google ("Pixel"); al login risponde Bitdefender con
+    una sua passkey vecchia → `Unable to find the credential for the returned credential ID`.
+  - Da fare: far salvare la passkey a Bitdefender (servizio preferito su Android, passkey vecchie cancellate),
+    oppure usare il gestore Google. Spostato a v1.2.0 per non bloccare v1.1.0.
 
 ## CDC-17 · Ricerca TMDB in modifica
 - Nella modifica il titolo usa la stessa ricerca TMDB della creazione, partendo dal titolo attuale.
