@@ -16,7 +16,8 @@ import {
   AlertDialogTitle,
 } from '~/components/ui/alert-dialog';
 import { Badge } from '~/components/ui/badge';
-import { Button } from '~/components/ui/button';
+import { buttonVariants } from '~/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu';
 import { toast } from '~/components/ui/toast';
 import { deleteFilm, errorMessage, getFilm, setSeen, TYPE_LABELS } from '~/lib/api';
 import { vtName } from '~/lib/viewTransition';
@@ -60,18 +61,18 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
       <a href={paths()} class="text-sm text-muted-foreground hover:text-foreground">
         ← Tutti i film
       </a>
-      <div class="mt-4 grid gap-8 md:grid-cols-[16rem_1fr]">
-        <div class="aspect-[2/3] overflow-hidden rounded-xl border bg-muted">
-          <Show when={film().thumbnailUrl}>
-            {(src) => <img
-                src={src()}
-                alt={`Copertina di ${film().name}`}
-                class="size-full object-cover"
-                style={{ 'view-transition-name': vtName.cover(film().id) }}
-              />}
-          </Show>
-        </div>
-        <div class="flex flex-col gap-4">
+
+      <header class="mt-4 flex items-start gap-3">
+        <div class="flex min-w-0 flex-1 flex-col gap-3">
+          <h1
+            class="text-3xl font-semibold tracking-tight"
+            style={{ 'view-transition-name': vtName.title(film().id) }}
+          >
+            {film().name}
+            <Show when={year(film().releaseDate)}>
+              {(y) => <span class="ms-2 font-normal text-muted-foreground">({y()})</span>}
+            </Show>
+          </h1>
           <div class="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">{TYPE_LABELS[film().type]}</Badge>
             <Show when={film().seen}>
@@ -81,12 +82,45 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
               <Badge variant="outline">In libreria</Badge>
             </Show>
           </div>
-          <h1 class="text-3xl font-semibold tracking-tight" style={{ 'view-transition-name': vtName.title(film().id) }}>
-            {film().name}
-            <Show when={year(film().releaseDate)}>
-              {(y) => <span class="ms-2 font-normal text-muted-foreground">({y()})</span>}
-            </Show>
-          </h1>
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger class={buttonVariants({ variant: 'ghost', size: 'icon' })} aria-label="Azioni">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-5">
+              <circle cx="12" cy="12" r="1" />
+              <circle cx="19" cy="12" r="1" />
+              <circle cx="5" cy="12" r="1" />
+            </svg>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" class="min-w-44">
+            <DropdownMenuItem onSelect={() => toggleSeen()}>
+              {film().seen ? 'Segna da vedere' : 'Segna come visto'}
+            </DropdownMenuItem>
+            <DropdownMenuItem render={(p) => <a {...p} href={paths.films(film().id).edit()} />}>Modifica</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={() => setConfirmOpen(true)}>
+              Elimina
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </header>
+
+      <div class="mt-6 grid gap-8 md:grid-cols-[16rem_1fr]">
+        <div class="aspect-[2/3] w-full max-w-64 overflow-hidden rounded-xl border bg-muted md:max-w-none">
+          <Show when={film().thumbnailUrl}>
+            {(src) => (
+              <img
+                src={src()}
+                alt={`Copertina di ${film().name}`}
+                class="size-full object-cover"
+                style={{ 'view-transition-name': vtName.cover(film().id) }}
+              />
+            )}
+          </Show>
+        </div>
+        <div class="flex flex-col gap-4">
+          <Show when={film().description}>
+            {(desc) => <p class="whitespace-pre-line leading-relaxed">{desc()}</p>}
+          </Show>
           <Show when={film().releaseDate}>
             {(d) => (
               <p class="text-sm text-muted-foreground">
@@ -94,9 +128,6 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
                 <Show when={film().endDate}>{(e) => <> · Fine: {formatDate(e())}</>}</Show>
               </p>
             )}
-          </Show>
-          <Show when={film().description}>
-            {(desc) => <p class="whitespace-pre-line leading-relaxed">{desc()}</p>}
           </Show>
           <Show when={film().platforms.length > 0}>
             <p class="text-sm">
@@ -117,17 +148,6 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
               </For>
             </ul>
           </Show>
-          <div class="mt-auto flex flex-wrap gap-2 pt-4">
-            <Button variant={film().seen ? 'secondary' : 'default'} onClick={toggleSeen}>
-              {film().seen ? 'Segna da vedere' : 'Segna come visto'}
-            </Button>
-            <Button as="a" href={paths.films(film().id).edit()} variant="outline">
-              Modifica
-            </Button>
-            <Button variant="destructive" onClick={() => setConfirmOpen(true)}>
-              Elimina
-            </Button>
-          </div>
         </div>
       </div>
 
