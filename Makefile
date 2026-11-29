@@ -53,11 +53,13 @@ prod-update: ## git pull, rebuild the image and restart
 prod-build: ## Build the production image locally (cinefilo:<version>)
 	docker build --build-arg CINEFILO_BASE=$(BASE_PATH)/ --build-arg CINEFILO_VERSION=$(VERSION) -t $(IMAGE) .
 
-deploy: prod-build ## Build here, copy the image to DEPLOY_HOST over ssh and restart it there
+deploy: prod-build ## Build here, copy image + compose file to DEPLOY_HOST over ssh and restart
 	@test -n "$(DEPLOY_HOST)" || { echo "set DEPLOY_HOST (user@host) in .env or on the command line"; exit 1; }
 	@case "$(VERSION)" in *-dirty) echo "warning: deploying uncommitted changes ($(VERSION))";; esac
 	docker save $(IMAGE) | gzip | ssh $(DEPLOY_HOST) 'gunzip | docker load'
-	ssh $(DEPLOY_HOST) 'cd $(DEPLOY_DIR) && git pull --ff-only && CINEFILO_VERSION=$(VERSION) docker compose up -d --no-build --wait'
+	ssh $(DEPLOY_HOST) 'mkdir -p $(DEPLOY_DIR)'
+	scp docker-compose.yml $(DEPLOY_HOST):$(DEPLOY_DIR)/
+	ssh $(DEPLOY_HOST) 'cd $(DEPLOY_DIR) && CINEFILO_VERSION=$(VERSION) docker compose up -d --no-build --wait'
 
 # --- Development ---
 
