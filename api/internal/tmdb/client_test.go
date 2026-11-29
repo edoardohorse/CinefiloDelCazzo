@@ -46,7 +46,7 @@ func fakeTMDB(t *testing.T) (*Client, *httptest.Server) {
 			"external_ids":{"imdb_id":"tt0159175"}}`))
 	})
 	mux.HandleFunc("/3/tv/4", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"name":"In corso","first_air_date":"2020-01-01","last_air_date":"2024-01-01","status":"Returning Series","genres":[]}`))
+		w.Write([]byte(`{"name":"In corso","first_air_date":"2020-01-01","last_air_date":"2024-01-01","status":"Returning Series","genres":[],"watch/providers":{"results":{"IT":{"flatrate":[{"provider_name":"Netflix"},{"provider_name":"Amazon Prime Video"},{"provider_name":"Amazon Prime Video with Ads"}]},"US":{"flatrate":[{"provider_name":"Hulu"}]}}}}`))
 	})
 	mux.HandleFunc("/t/p/w780/l.jpg", func(w http.ResponseWriter, r *http.Request) { w.Write(pngBytes) })
 	mux.HandleFunc("/t/p/w780/text.jpg", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("not an image")) })
@@ -117,6 +117,9 @@ func TestTVDetails(t *testing.T) {
 	d, _ = c.Details(context.Background(), "tv", 4)
 	if d.EndDate != "" || d.Type != "series" {
 		t.Fatalf("running series must have no end date: %+v", d)
+	}
+	if len(d.Platforms) != 2 || d.Platforms[0] != "Netflix" || d.Platforms[1] != "Prime Video" {
+		t.Fatalf("italian platforms, normalised and deduplicated: %v", d.Platforms)
 	}
 	if _, err := c.Details(context.Background(), "tv", 404); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown id: %v", err)

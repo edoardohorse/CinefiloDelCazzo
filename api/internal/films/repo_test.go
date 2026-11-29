@@ -41,8 +41,15 @@ func TestRepoIntegration(t *testing.T) {
 	if _, err := r.Create(ctx, "alice", films.Input{Name: "Zeta", Type: films.TypeFilm}); err != films.ErrDuplicate {
 		t.Fatalf("want ErrDuplicate, got %v", err)
 	}
-	if _, err := r.Create(ctx, "bob", films.Input{Name: "Zeta", Type: films.TypeSeries}); err != nil {
+	b, err := r.Create(ctx, "bob", films.Input{Name: "Zeta", Type: films.TypeSeries, InLibrary: true, Platforms: []string{"Netflix", "NOW"}})
+	if err != nil {
 		t.Fatalf("same name for another owner must be allowed: %v", err)
+	}
+	if !b.InLibrary || len(b.Platforms) != 2 || b.Platforms[1] != "NOW" {
+		t.Fatalf("inLibrary/platforms round-trip: %+v", b)
+	}
+	if a.InLibrary || a.Platforms == nil {
+		t.Fatal("defaults: not in library, platforms an empty array")
 	}
 
 	list, _ := r.List(ctx, "alice", films.Sort{Field: "name"})

@@ -18,6 +18,7 @@ Deploy steps are in `docs/deploy.md`.
 Everything goes through `make` (`make help` lists targets). Go is **not** installed locally: Go commands run in the `golang:1.26-alpine` image with a shared module cache volume (`cinefilo-gomod`).
 
 ```bash
+make dev         # dev-api + dev-web together
 make dev-api     # dev Postgres + Go API on :8080 (no auth, trusts Remote-User from localhost)
 make dev-web     # Vite on :5173, proxies /api to :8080 as user "dev" (override with DEV_USER=name)
 make test        # go test (integration tests use the cinefilo_test DB) + vitest
@@ -45,6 +46,7 @@ Run a single test:
   - for series, first and last air date, the last only when the series has ended;
   - `anime` = genre 16 plus Japanese origin;
   - IMDb and TMDB links, and a poster URL.
+  - `platforms`: Italian subscription services from `watch/providers` (JustWatch data, credited in the footer), with names normalised by `providerNames`. They are stored on the film (`platforms TEXT[]`) and edited in the form against the `PLATFORMS` list in `web/src/lib/api.ts`. A film picked from TMDB stores `tmdb_id`/`tmdb_type`; `GET /api/films/{id}` then re-reads its platforms (`films.PlatformChecker`, 3s timeout, TMDB cache 1h) and saves them if they changed, overwriting manual edits. On TMDB errors the stored list is served.
 
   When no file is uploaded, `posterUrl` on create/update is downloaded by `FetchPoster` and stored as the thumbnail. Only URLs under `ImageBase` are accepted, and redirects to other hosts are blocked (SSRF). Without the token, lookup returns 503 and the web form (`TitleSearch.tsx`) falls back to a plain title input. The footer carries the attribution TMDB requires.
 - **Migrations:** `api/migrations/*.sql` (goose annotations) are embedded and applied on startup by `internal.OpenDB`. Add a new numbered file; do not edit applied ones.

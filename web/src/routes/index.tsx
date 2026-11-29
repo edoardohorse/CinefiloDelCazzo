@@ -23,6 +23,7 @@ const FILTERS = [
   { value: 'series', label: 'Serie TV' },
   { value: 'anime', label: 'Anime' },
   { value: 'todo', label: 'Da vedere' },
+  { value: 'library', label: 'In libreria' },
 ];
 
 export default function FilmList() {
@@ -44,6 +45,8 @@ export default function FilmList() {
           return f.type === filter();
         case 'todo':
           return !f.seen;
+        case 'library':
+          return f.inLibrary;
         default:
           return true;
       }

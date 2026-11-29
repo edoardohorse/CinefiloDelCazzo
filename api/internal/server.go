@@ -30,11 +30,14 @@ func NewRouter(store films.Store, lookup *tmdb.Client, trusted []netip.Prefix, d
 			r.Get("/me", func(w http.ResponseWriter, r *http.Request) {
 				httpx.JSON(w, http.StatusOK, auth.FromContext(r.Context()))
 			})
-			var posters films.PosterFetcher
+			var (
+				posters   films.PosterFetcher
+				platforms films.PlatformChecker
+			)
 			if lookup.Configured() {
-				posters = lookup
+				posters, platforms = lookup, lookup
 			}
-			films.NewHandler(store, posters).Routes(r)
+			films.NewHandler(store, posters, platforms).Routes(r)
 			lookup.Routes(r)
 		})
 	})

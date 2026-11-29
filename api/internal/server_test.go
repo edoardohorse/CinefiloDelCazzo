@@ -59,7 +59,8 @@ func (m *memStore) Create(_ context.Context, owner string, in films.Input) (film
 		}
 	}
 	m.next++
-	f := films.Film{ID: m.next, Name: in.Name, Type: in.Type, Links: in.Links, Seen: in.Seen, UpdatedAt: time.Now()}
+	f := films.Film{ID: m.next, Name: in.Name, Type: in.Type, Links: in.Links, Seen: in.Seen,
+		InLibrary: in.InLibrary, Platforms: in.Platforms, TMDBID: in.TMDBID, TMDBType: in.TMDBType, UpdatedAt: time.Now()}
 	m.owners[f.ID], m.films[f.ID] = owner, f
 	if in.Thumbnail != nil {
 		m.thumbs[f.ID] = films.Thumbnail{Data: in.Thumbnail, MIME: in.ThumbnailMIME, UpdatedAt: f.UpdatedAt}
@@ -75,6 +76,18 @@ func (m *memStore) Update(_ context.Context, owner string, id int64, in films.In
 	}
 	f := m.films[id]
 	f.Name, f.Type, f.Seen = in.Name, in.Type, in.Seen
+	m.films[id] = f
+	return f, nil
+}
+
+func (m *memStore) SetPlatforms(_ context.Context, owner string, id int64, platforms []string) (films.Film, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.owners[id] != owner {
+		return films.Film{}, films.ErrNotFound
+	}
+	f := m.films[id]
+	f.Platforms = platforms
 	m.films[id] = f
 	return f, nil
 }
@@ -144,6 +157,10 @@ func filmForm(t *testing.T, name string, thumb []byte) (*bytes.Buffer, string) {
 	_ = w.WriteField("releaseDate", "2024-05-01")
 	_ = w.WriteField("links", "https://a.example")
 	_ = w.WriteField("links", "https://b.example")
+	_ = w.WriteField("inLibrary", "true")
+	_ = w.WriteField("platforms", "Netflix")
+	_ = w.WriteField("platforms", " Netflix ")
+	_ = w.WriteField("platforms", "RaiPlay")
 	if thumb != nil {
 		fw, _ := w.CreateFormFile("thumbnail", "c.png")
 		_, _ = fw.Write(thumb)
@@ -186,7 +203,7 @@ func TestCRUDAndIsolation(t *testing.T) {
 	}
 	var f films.Film
 	_ = json.Unmarshal(rec.Body.Bytes(), &f)
-	if f.Type != films.TypeAnime || len(f.Links) != 2 {
+	if f.Type != films.TypeAnime || len(f.Links) != 2 || !f.InLibrary || len(f.Platforms) != 2 {
 		t.Fatalf("unexpected film: %+v", f)
 	}
 
@@ -317,5 +334,55 @@ func TestCreateWithPosterURL(t *testing.T) {
 	body, ct = filmFormPoster(t, "Evil", "http://169.254.169.254/latest", nil)
 	if rec := do(t, h, "POST", "/api/films", "alice", body, ct); rec.Code != http.StatusBadRequest {
 		t.Fatalf("foreign posterUrl: got %d", rec.Code)
+	}
+}
+
+func TestOpeningFilmRefreshesPlatforms(t *testing.T) {
+	calls := 0
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.URL.Path != "/3/movie/7" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"title":"T","watch/providers":{"results":{"IT":{"flatrate":[{"provider_name":"Disney Plus"}]}}}}`))
+	}))
+	defer api.Close()
+	lookup := tmdb.New("tok")
+	lookup.APIBase = api.URL
+	store := newMem()
+	h := NewRouter(store, lookup, loopback, "")
+
+	var b bytes.Buffer
+	w := multipart.NewWriter(&b)
+	_ = w.WriteField("name", "Linked")
+	_ = w.WriteField("platforms", "Netflix")
+	_ = w.WriteField("tmdbId", "7")
+	_ = w.WriteField("tmdbType", "movie")
+	_ = w.Close()
+	if rec := do(t, h, "POST", "/api/films", "alice", &b, w.FormDataContentType()); rec.Code != http.StatusCreated {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	rec := do(t, h, "GET", "/api/films/1", "alice", nil, "")
+	var f films.Film
+	_ = json.Unmarshal(rec.Body.Bytes(), &f)
+	if len(f.Platforms) != 1 || f.Platforms[0] != "Disney+" {
+		t.Fatalf("platforms should be refreshed from TMDB: %+v", f.Platforms)
+	}
+	do(t, h, "GET", "/api/films/1", "alice", nil, "")
+	if calls != 1 {
+		t.Fatalf("TMDB answers are cached, got %d calls", calls)
+	}
+
+	// TMDB down (new client, so no cache): the stored platforms are still served.
+	api.Close()
+	down := tmdb.New("tok")
+	down.APIBase = api.URL
+	rec = do(t, NewRouter(store, down, loopback, ""), "GET", "/api/films/1", "alice", nil, "")
+	f = films.Film{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &f)
+	if rec.Code != http.StatusOK || len(f.Platforms) != 1 || f.Platforms[0] != "Disney+" {
+		t.Fatalf("TMDB down: %d %+v", rec.Code, f.Platforms)
 	}
 }

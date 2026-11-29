@@ -53,6 +53,11 @@ type Details struct {
 	EndDate     string   `json:"endDate"`
 	Links       []string `json:"links"`
 	PosterURL   *string  `json:"posterUrl"`
+	// TMDBID and MediaType identify the title, so the film can be re-checked later.
+	TMDBID    int64  `json:"tmdbId"`
+	MediaType string `json:"mediaType"`
+	// Platforms are the Italian subscription streaming services (JustWatch data).
+	Platforms []string `json:"platforms"`
 }
 
 type Client struct {
@@ -198,6 +203,7 @@ type movieDetails struct {
 	OriginalLanguage string      `json:"original_language"`
 	OriginCountry    []string    `json:"origin_country"`
 	ExternalIDs      externalIDs `json:"external_ids"`
+	Providers        providers   `json:"watch/providers"`
 	ReleaseDates     struct {
 		Results []struct {
 			Country string `json:"iso_3166_1"`
@@ -220,6 +226,53 @@ type tvDetails struct {
 	OriginalLanguage string      `json:"original_language"`
 	OriginCountry    []string    `json:"origin_country"`
 	ExternalIDs      externalIDs `json:"external_ids"`
+	Providers        providers   `json:"watch/providers"`
+}
+
+type providers struct {
+	Results map[string]struct {
+		Flatrate []struct {
+			Name string `json:"provider_name"`
+		} `json:"flatrate"`
+	} `json:"results"`
+}
+
+// providerNames maps TMDB provider names to the shorter names used in the app.
+var providerNames = map[string]string{
+	"Amazon Prime Video":                "Prime Video",
+	"Amazon Prime Video with Ads":       "Prime Video",
+	"Disney Plus":                       "Disney+",
+	"Netflix basic with Ads":            "Netflix",
+	"Netflix Standard with Ads":         "Netflix",
+	"Now TV":                            "NOW",
+	"NOW":                               "NOW",
+	"Apple TV Plus":                     "Apple TV+",
+	"Apple TV":                          "Apple TV+",
+	"Paramount Plus":                    "Paramount+",
+	"Paramount+ Amazon Channel":         "Paramount+",
+	"Rai Play":                          "RaiPlay",
+	"Mediaset Infinity":                 "Mediaset Infinity",
+	"Infinity Selection Amazon Channel": "Mediaset Infinity",
+	"Crunchyroll Amazon Channel":        "Crunchyroll",
+	"Tim Vision":                        "TIMvision",
+	"TimVision":                         "TIMvision",
+}
+
+// italian returns the deduplicated Italian subscription providers.
+func (p providers) italian() []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, f := range p.Results["IT"].Flatrate {
+		name := f.Name
+		if n, ok := providerNames[name]; ok {
+			name = n
+		}
+		if !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 func genreIDs(gs []genre) []int {
@@ -282,7 +335,7 @@ func (c *Client) Details(ctx context.Context, mediaType string, id int64) (Detai
 	var d Details
 	if mediaType == "movie" {
 		var m movieDetails
-		params := url.Values{"append_to_response": {"release_dates,external_ids"}}
+		params := url.Values{"append_to_response": {"release_dates,external_ids,watch/providers"}}
 		if err := c.get(ctx, "/3/movie/"+strconv.FormatInt(id, 10), params, &m); err != nil {
 			return d, err
 		}
@@ -300,9 +353,10 @@ func (c *Client) Details(ctx context.Context, mediaType string, id int64) (Detai
 		if isAnime(genreIDs(m.Genres), m.OriginalLanguage, m.OriginCountry) {
 			d.Type = "anime"
 		}
+		d.Platforms = m.Providers.italian()
 	} else {
 		var t tvDetails
-		params := url.Values{"append_to_response": {"external_ids"}}
+		params := url.Values{"append_to_response": {"external_ids,watch/providers"}}
 		if err := c.get(ctx, "/3/tv/"+strconv.FormatInt(id, 10), params, &t); err != nil {
 			return d, err
 		}
@@ -320,12 +374,24 @@ func (c *Client) Details(ctx context.Context, mediaType string, id int64) (Detai
 		if isAnime(genreIDs(t.Genres), t.OriginalLanguage, t.OriginCountry) {
 			d.Type = "anime"
 		}
+		d.Platforms = t.Providers.italian()
 	}
 
+	d.TMDBID, d.MediaType = id, mediaType
 	c.mu.Lock()
 	c.cache[key] = cached{d: d, exp: time.Now().Add(cacheTTL)}
 	c.mu.Unlock()
 	return d, nil
+}
+
+// Platforms returns the current Italian subscription platforms of a title.
+// Results are cached like Details (cacheTTL), so TMDB is asked at most once per hour per title.
+func (c *Client) Platforms(ctx context.Context, mediaType string, id int64) ([]string, error) {
+	d, err := c.Details(ctx, mediaType, id)
+	if err != nil {
+		return nil, err
+	}
+	return d.Platforms, nil
 }
 
 // FetchPoster downloads a TMDB poster. Only URLs under ImageBase are allowed (no SSRF).

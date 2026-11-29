@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +30,7 @@ type Store interface {
 	Create(ctx context.Context, owner string, in Input) (Film, error)
 	Update(ctx context.Context, owner string, id int64, in Input) (Film, error)
 	SetSeen(ctx context.Context, owner string, id int64, seen bool) (Film, error)
+	SetPlatforms(ctx context.Context, owner string, id int64, platforms []string) (Film, error)
 	Delete(ctx context.Context, owner string, id int64) error
 	Thumbnail(ctx context.Context, owner string, id int64) (Thumbnail, error)
 }
@@ -38,13 +40,49 @@ type PosterFetcher interface {
 	FetchPoster(ctx context.Context, url string) ([]byte, string, error)
 }
 
-type Handler struct {
-	store   Store
-	posters PosterFetcher
+// PlatformChecker returns the current streaming platforms of a TMDB title.
+type PlatformChecker interface {
+	Platforms(ctx context.Context, mediaType string, id int64) ([]string, error)
 }
 
-// NewHandler builds the films routes; posters may be nil to disable posterUrl.
-func NewHandler(s Store, posters PosterFetcher) *Handler { return &Handler{store: s, posters: posters} }
+type Handler struct {
+	store     Store
+	posters   PosterFetcher
+	platforms PlatformChecker
+}
+
+// NewHandler builds the films routes. posters may be nil to disable posterUrl,
+// platforms may be nil to skip refreshing platforms when a film is opened.
+func NewHandler(s Store, posters PosterFetcher, platforms PlatformChecker) *Handler {
+	return &Handler{store: s, posters: posters, platforms: platforms}
+}
+
+// platformCheckTimeout bounds the TMDB call made when a film page is opened.
+const platformCheckTimeout = 3 * time.Second
+
+// refreshPlatforms re-reads the platforms of a TMDB-linked film and stores them
+// when they changed. On any TMDB error the stored ones are kept.
+func (h *Handler) refreshPlatforms(r *http.Request, f Film) Film {
+	if h.platforms == nil || f.TMDBID == nil || f.TMDBType == nil {
+		return f
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), platformCheckTimeout)
+	defer cancel()
+	current, err := h.platforms.Platforms(ctx, *f.TMDBType, *f.TMDBID)
+	if err != nil {
+		slog.WarnContext(r.Context(), "platform check failed", "film", f.ID, "err", err)
+		return f
+	}
+	if slices.Equal(current, f.Platforms) {
+		return f
+	}
+	updated, err := h.store.SetPlatforms(r.Context(), owner(r), f.ID, current)
+	if err != nil {
+		slog.WarnContext(r.Context(), "saving platforms failed", "film", f.ID, "err", err)
+		return f
+	}
+	return updated
+}
 
 // readInput parses the form and, when no file was uploaded, downloads posterUrl.
 func (h *Handler) readInput(w http.ResponseWriter, r *http.Request) (Input, bool) {
@@ -126,7 +164,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, f)
+	httpx.JSON(w, http.StatusOK, h.refreshPlatforms(r, f))
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -254,6 +292,30 @@ func parseInput(r *http.Request) (Input, error) {
 		}
 	}
 	in.Seen = r.FormValue("seen") == "true"
+	in.InLibrary = r.FormValue("inLibrary") == "true"
+	if raw := strings.TrimSpace(r.FormValue("tmdbId")); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		kind := r.FormValue("tmdbType")
+		if err != nil || id <= 0 || (kind != "movie" && kind != "tv") {
+			return in, errors.New("tmdbId/tmdbType non validi")
+		}
+		in.TMDBID, in.TMDBType = &id, &kind
+	}
+	if r.MultipartForm != nil || r.PostForm != nil {
+		seen := map[string]bool{}
+		for _, p := range r.Form["platforms"] {
+			if p = strings.TrimSpace(p); p != "" && !seen[p] {
+				if len(p) > 50 {
+					return in, errors.New("platform name is too long (max 50 chars)")
+				}
+				seen[p] = true
+				in.Platforms = append(in.Platforms, p)
+			}
+		}
+		if len(in.Platforms) > 20 {
+			return in, errors.New("too many platforms (max 20)")
+		}
+	}
 	in.RemoveThumbnail = r.FormValue("removeThumbnail") == "true"
 	in.PosterURL = strings.TrimSpace(r.FormValue("posterUrl"))
 

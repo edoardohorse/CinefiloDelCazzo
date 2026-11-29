@@ -29,7 +29,7 @@ per entrare in Cinefilo un utente deve stare nel gruppo **cinefilo**.
 ## Aggiornamento
 
 ```sh
-make prod-aggiorna  # git pull, nuova immagine, riavvio
+make prod-update    # git pull, nuova immagine, riavvio
 ```
 
 ## Note

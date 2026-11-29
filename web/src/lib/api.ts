@@ -5,6 +5,21 @@ export type FilmType = 'film' | 'series' | 'anime';
 
 export const TYPE_LABELS: Record<FilmType, string> = { film: 'Film', series: 'Serie TV', anime: 'Anime' };
 
+/** Best-known streaming services in Italy, offered as choices in the form. */
+export const PLATFORMS = [
+  'Netflix',
+  'Prime Video',
+  'Disney+',
+  'NOW',
+  'Apple TV+',
+  'Paramount+',
+  'RaiPlay',
+  'Mediaset Infinity',
+  'Crunchyroll',
+  'TIMvision',
+  'Sky Go',
+];
+
 export interface Film {
   id: number;
   name: string;
@@ -14,6 +29,11 @@ export interface Film {
   endDate: string | null;
   links: string[];
   seen: boolean;
+  inLibrary: boolean;
+  platforms: string[];
+  /** TMDB title the film was picked from; its platforms are re-checked when the film is opened. */
+  tmdbId: number | null;
+  tmdbType: 'movie' | 'tv' | null;
   thumbnailUrl: string | null;
   createdAt: string;
   updatedAt: string;
@@ -107,6 +127,10 @@ export interface LookupDetails {
   endDate: string;
   links: string[];
   posterUrl: string | null;
+  tmdbId: number;
+  mediaType: 'movie' | 'tv';
+  /** Italian subscription services, from JustWatch via TMDB. */
+  platforms: string[];
 }
 
 /** True when the API answered 503: TMDB_API_TOKEN is not configured. */

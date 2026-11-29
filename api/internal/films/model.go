@@ -37,6 +37,10 @@ type Film struct {
 	EndDate      *Date     `json:"endDate"`
 	Links        []string  `json:"links"`
 	Seen         bool      `json:"seen"`
+	InLibrary    bool      `json:"inLibrary"`
+	Platforms    []string  `json:"platforms"`
+	TMDBID       *int64    `json:"tmdbId"`
+	TMDBType     *string   `json:"tmdbType"`
 	ThumbnailURL *string   `json:"thumbnailUrl"`
 	CreatedAt    time.Time `json:"createdAt"`
 	UpdatedAt    time.Time `json:"updatedAt"`
@@ -44,13 +48,18 @@ type Film struct {
 
 // Input is the writable part of a film. Nil Thumbnail on update keeps the existing one.
 type Input struct {
-	Name          string
-	Description   *string
-	Type          Type
-	ReleaseDate   *time.Time
-	EndDate       *time.Time
-	Links         []string
-	Seen          bool
+	Name        string
+	Description *string
+	Type        Type
+	ReleaseDate *time.Time
+	EndDate     *time.Time
+	Links       []string
+	Seen        bool
+	InLibrary   bool
+	Platforms   []string
+	// TMDBID/TMDBType link the film to a TMDB title (both nil when typed by hand).
+	TMDBID        *int64
+	TMDBType      *string
 	Thumbnail     []byte
 	ThumbnailMIME string
 	// RemoveThumbnail clears the stored thumbnail on update.

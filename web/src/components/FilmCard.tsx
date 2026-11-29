@@ -29,6 +29,9 @@ export default function FilmCard(props: { film: Film; onToggleSeen: (film: Film)
         </a>
         <div class="mt-auto flex items-center gap-2">
           <Badge variant="secondary">{TYPE_LABELS[props.film.type]}</Badge>
+          <Show when={props.film.inLibrary}>
+            <Badge variant="outline" title="In libreria">📚</Badge>
+          </Show>
           <Show when={year(props.film.releaseDate)}>
             {(y) => <span class="text-xs text-muted-foreground">{y()}</span>}
           </Show>

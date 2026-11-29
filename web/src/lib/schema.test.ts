@@ -64,4 +64,20 @@ describe('toRequestBody', () => {
     expect(withFile.has('posterUrl')).toBe(false);
     expect(withFile.has('thumbnail')).toBe(true);
   });
+
+  test('forwards inLibrary and every selected platform', () => {
+    const f = form({ name: 'x', type: 'film', inLibrary: 'true' });
+    f.append('platforms', 'Netflix');
+    f.append('platforms', 'NOW');
+    const body = toRequestBody(f);
+    expect(body.get('inLibrary')).toBe('true');
+    expect(body.getAll('platforms')).toEqual(['Netflix', 'NOW']);
+    expect(toRequestBody(form({ name: 'x', type: 'film' })).has('inLibrary')).toBe(false);
+  });
+
+  test('forwards the TMDB reference only when present', () => {
+    const body = toRequestBody(form({ name: 'x', type: 'film', tmdbId: '7', tmdbType: 'movie' }));
+    expect([body.get('tmdbId'), body.get('tmdbType')]).toEqual(['7', 'movie']);
+    expect(toRequestBody(form({ name: 'x', type: 'film' })).has('tmdbId')).toBe(false);
+  });
 });

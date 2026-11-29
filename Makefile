@@ -1,73 +1,79 @@
-# Makefile - Cinefilo (Go + SolidJS). `make` per l'elenco dei comandi.
-# Gateway, login e Postgres di produzione stanno nel repo edoardohorse_infra.
+# Makefile - Cinefilo (Go + SolidJS). Run `make` to list the targets.
+# The gateway, login and production Postgres live in the edoardohorse_infra repo.
 
 .DEFAULT_GOAL := help
 SHELL := /bin/bash
 
 PROD     := docker compose
 DEV      := docker compose -f docker-compose.dev.yml
-# Go non serve in locale: i comandi Go girano nell'immagine ufficiale.
+# Go is not needed locally: Go commands run in the official image.
 GO_IMAGE := golang:1.26-alpine
 GO_RUN   := docker run --rm -v $(CURDIR)/api:/src -w /src -v cinefilo-gomod:/go/pkg/mod --network host
 DEV_DB   := postgres://cinefilo:cinefilo@localhost:5432/cinefilo?sslmode=disable
 TEST_DB  := postgres://cinefilo:cinefilo@localhost:5432/cinefilo_test?sslmode=disable
-COMMIT   := $(shell git rev-parse --short HEAD 2>/dev/null || echo sviluppo)
+COMMIT   := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
+# Go API container for local dev, shared by dev-api and dev.
+API_RUN  = $(GO_RUN) --name cinefilo-dev-api -e DATABASE_URL="$(DEV_DB)" -e TRUSTED_PROXY=127.0.0.1/32 \
+	-e TMDB_API_TOKEN="$$(grep -s '^TMDB_API_TOKEN=' .env | cut -d= -f2-)"
 
-.PHONY: help env install prod-up prod-down prod-logs prod-aggiorna db dev-api dev-web test test-api test-web lint clean
+.PHONY: help env install prod-up prod-down prod-logs prod-update db dev dev-api dev-web test test-api test-web lint clean
 
-help: ## Mostra questo aiuto
-	@echo "Uso: make <target>"
+help: ## Show this help
+	@echo "Usage: make <target>"
 	@echo
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-env: ## Crea .env da .env.default (se manca)
-	@test -f .env && echo ".env esiste già" || (cp .env.default .env && echo "Creato .env: imposta DATABASE_URL")
+env: ## Create .env from .env.default (if missing)
+	@test -f .env && echo ".env already exists" || (cp .env.default .env && echo "Created .env: set DATABASE_URL")
 
-install: ## Installa le dipendenze del frontend
+install: ## Install the frontend dependencies
 	cd web && npm install
 
-# --- Produzione (richiede l'infra avviata: reti infra_cinefilo e infra_db) ---
+# --- Production (needs the infra running: networks infra_cinefilo and infra_db) ---
 
-prod-up: env ## Compila l'immagine e avvia/aggiorna l'app dietro il gateway
+prod-up: env ## Build the image and start/update the app behind the gateway
 	CINEFILO_COMMIT=$(COMMIT) $(PROD) up -d --build --wait
 
-prod-down: ## Ferma l'app (i dati sono nel Postgres dell'infra)
+prod-down: ## Stop the app (data lives in the infra Postgres)
 	$(PROD) down
 
-prod-logs: ## Log dell'app
+prod-logs: ## Follow the app logs
 	$(PROD) logs -f --tail=100
 
-prod-aggiorna: ## git pull, nuova immagine e riavvio
+prod-update: ## git pull, rebuild the image and restart
 	git pull --ff-only
 	$(MAKE) --no-print-directory prod-up
 
-# --- Sviluppo ---
+# --- Development ---
 
-db: ## Avvia il Postgres di sviluppo (127.0.0.1:5432)
+db: ## Start the dev Postgres (127.0.0.1:5432)
 	$(DEV) up -d --wait postgres
 
-dev-api: db ## API Go su :8080 contro il Postgres di sviluppo
-	$(GO_RUN) -it -e DATABASE_URL="$(DEV_DB)" -e TRUSTED_PROXY=127.0.0.1/32 \
-		-e TMDB_API_TOKEN="$$(grep -s '^TMDB_API_TOKEN=' .env | cut -d= -f2-)" \
-		$(GO_IMAGE) go run ./cmd/api
+dev: db ## API on :8080 and Vite on :5173 together (Ctrl+C stops both)
+	@trap 'docker stop cinefilo-dev-api >/dev/null 2>&1' EXIT; \
+		$(API_RUN) $(GO_IMAGE) go run ./cmd/api & \
+		cd web && npm run dev
 
-dev-web: ## Vite su :5173 (proxy /api -> :8080 come utente "dev")
+dev-api: db ## Go API on :8080 against the dev Postgres
+	$(API_RUN) -it $(GO_IMAGE) go run ./cmd/api
+
+dev-web: ## Vite on :5173 (proxies /api to :8080 as user "dev")
 	cd web && npm run dev
 
-test: test-api test-web ## Esegue tutti i test
+test: test-api test-web ## Run all tests
 
-test-api: db ## Test Go, inclusi quelli d'integrazione su Postgres
+test-api: db ## Go tests, including the Postgres integration tests
 	$(DEV) exec -T postgres sh -c \
 		'psql -U cinefilo -d cinefilo -tc "SELECT 1 FROM pg_database WHERE datname = '"'"'cinefilo_test'"'"'" | grep -q 1 || createdb -U cinefilo cinefilo_test'
 	$(GO_RUN) -e TEST_DATABASE_URL="$(TEST_DB)" $(GO_IMAGE) go test ./...
 
-test-web: ## Test del frontend (vitest)
+test-web: ## Frontend tests (vitest)
 	cd web && npm test
 
-lint: ## gofmt + go vet, typecheck e oxlint del frontend
+lint: ## gofmt + go vet, frontend typecheck and oxlint
 	$(GO_RUN) $(GO_IMAGE) sh -c 'test -z "$$(gofmt -l .)" && go vet ./...'
 	cd web && npx tsc --noEmit && npm run lint
 
-clean: ## Rimuove la build del frontend
+clean: ## Remove the frontend build
 	rm -rf web/dist

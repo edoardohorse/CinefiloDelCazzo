@@ -31,7 +31,7 @@ var sortColumns = map[string]string{
 }
 
 const cols = `id, name, description, type, release_date, end_date, links, seen,
-	thumbnail IS NOT NULL, created_at, updated_at`
+	in_library, platforms, tmdb_id, tmdb_type, thumbnail IS NOT NULL, created_at, updated_at`
 
 func (r *Repo) scan(row pgx.Row) (Film, error) {
 	var (
@@ -40,7 +40,7 @@ func (r *Repo) scan(row pgx.Row) (Film, error) {
 		hasThumb bool
 	)
 	err := row.Scan(&f.ID, &f.Name, &f.Description, &f.Type, &rel, &end, &f.Links, &f.Seen,
-		&hasThumb, &f.CreatedAt, &f.UpdatedAt)
+		&f.InLibrary, &f.Platforms, &f.TMDBID, &f.TMDBType, &hasThumb, &f.CreatedAt, &f.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return f, ErrNotFound
 	}
@@ -55,6 +55,9 @@ func (r *Repo) scan(row pgx.Row) (Film, error) {
 	}
 	if f.Links == nil {
 		f.Links = []string{}
+	}
+	if f.Platforms == nil {
+		f.Platforms = []string{}
 	}
 	if hasThumb {
 		u := r.basePath + "/api/films/" + strconv.FormatInt(f.ID, 10) + "/thumbnail?v=" +
@@ -115,11 +118,11 @@ func (r *Repo) Create(ctx context.Context, owner string, in Input) (Film, error)
 		mime = &in.ThumbnailMIME
 	}
 	f, err := r.scan(r.db.QueryRow(ctx, `
-		INSERT INTO films (owner, name, description, type, release_date, end_date, links, seen, thumbnail, thumbnail_mime)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO films (owner, name, description, type, release_date, end_date, links, seen, thumbnail, thumbnail_mime, in_library, platforms, tmdb_id, tmdb_type)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		RETURNING `+cols,
 		owner, in.Name, in.Description, in.Type, in.ReleaseDate, in.EndDate, linksOrEmpty(in.Links), in.Seen,
-		in.Thumbnail, mime))
+		in.Thumbnail, mime, in.InLibrary, linksOrEmpty(in.Platforms), in.TMDBID, in.TMDBType))
 	return f, mapErr(err)
 }
 
@@ -131,13 +134,15 @@ func (r *Repo) Update(ctx context.Context, owner string, id int64, in Input) (Fi
 	f, err := r.scan(r.db.QueryRow(ctx, `
 		UPDATE films SET
 			name = $3, description = $4, type = $5, release_date = $6, end_date = $7, links = $8, seen = $9,
+			in_library = $13, platforms = $14, tmdb_id = $15, tmdb_type = $16,
 			thumbnail      = CASE WHEN $12 THEN NULL WHEN $10::bytea IS NOT NULL THEN $10 ELSE thumbnail END,
 			thumbnail_mime = CASE WHEN $12 THEN NULL WHEN $10::bytea IS NOT NULL THEN $11 ELSE thumbnail_mime END,
 			updated_at = now()
 		WHERE owner = $1 AND id = $2
 		RETURNING `+cols,
 		owner, id, in.Name, in.Description, in.Type, in.ReleaseDate, in.EndDate, linksOrEmpty(in.Links), in.Seen,
-		in.Thumbnail, mime, in.RemoveThumbnail))
+		in.Thumbnail, mime, in.RemoveThumbnail, in.InLibrary, linksOrEmpty(in.Platforms),
+		in.TMDBID, in.TMDBType))
 	return f, mapErr(err)
 }
 
@@ -145,6 +150,13 @@ func (r *Repo) SetSeen(ctx context.Context, owner string, id int64, seen bool) (
 	return r.scan(r.db.QueryRow(ctx,
 		`UPDATE films SET seen = $3, updated_at = now() WHERE owner = $1 AND id = $2 RETURNING `+cols,
 		owner, id, seen))
+}
+
+// SetPlatforms stores refreshed platforms. updated_at is left alone: it versions the thumbnail URL.
+func (r *Repo) SetPlatforms(ctx context.Context, owner string, id int64, platforms []string) (Film, error) {
+	return r.scan(r.db.QueryRow(ctx,
+		`UPDATE films SET platforms = $3 WHERE owner = $1 AND id = $2 RETURNING `+cols,
+		owner, id, linksOrEmpty(platforms)))
 }
 
 func (r *Repo) Delete(ctx context.Context, owner string, id int64) error {

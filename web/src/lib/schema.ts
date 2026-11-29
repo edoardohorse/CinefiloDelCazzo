@@ -77,6 +77,12 @@ export function toRequestBody(form: FormData, extra?: Record<string, string>): F
   body.set('endDate', data.endDate);
   for (const link of data.links) body.append('links', link);
   if (form.get('seen')) body.set('seen', 'true');
+  if (form.get('inLibrary')) body.set('inLibrary', 'true');
+  for (const p of form.getAll('platforms')) body.append('platforms', String(p));
+  if (form.get('tmdbId')) {
+    body.set('tmdbId', String(form.get('tmdbId')));
+    body.set('tmdbType', String(form.get('tmdbType') ?? ''));
+  }
   if (data.thumbnail) body.set('thumbnail', data.thumbnail);
   else if (form.get('posterUrl')) body.set('posterUrl', String(form.get('posterUrl')));
   for (const [k, val] of Object.entries(extra ?? {})) body.set(k, val);

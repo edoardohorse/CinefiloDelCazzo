@@ -7,9 +7,11 @@ import { Spinner } from '~/components/ui/spinner';
 import { Switch } from '~/components/ui/switch';
 import { Textarea } from '~/components/ui/textarea';
 import TitleSearch from '~/components/TitleSearch';
-import type { Film, LookupDetails } from '~/lib/api';
+import { type Film, type LookupDetails, PLATFORMS } from '~/lib/api';
 import { type FilmFormErrors, validateFilmForm } from '~/lib/schema';
 import { paths } from '~/router';
+
+const COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const TYPES = [
   { value: 'film', label: 'Film' },
@@ -42,6 +44,15 @@ export default function FilmForm(props: Props) {
   const [poster, setPoster] = createSignal<string | null>(null);
   // Writable derived signal: follows props.film, but the TMDB prefill can override it.
   const [type, setType] = createSignal<string>(() => props.film?.type ?? 'film');
+  const [platforms, setPlatforms] = createSignal<string[]>(() => props.film?.platforms ?? []);
+  // Known services first, then any other saved or TMDB-provided one.
+  const platformChoices = () => [...PLATFORMS, ...platforms().filter((p) => !PLATFORMS.includes(p))];
+  const togglePlatform = (p: string) =>
+    setPlatforms((cur) => (cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p]));
+  // TMDB title behind the film: kept on edit, replaced when a suggestion is picked.
+  const [tmdbRef, setTmdbRef] = createSignal<{ id: number; type: 'movie' | 'tv' } | null>(() =>
+    props.film?.tmdbId && props.film.tmdbType ? { id: props.film.tmdbId, type: props.film.tmdbType } : null,
+  );
   let formEl!: HTMLFormElement;
 
   onCleanup(() => {
@@ -49,13 +60,44 @@ export default function FilmForm(props: Props) {
     if (url) URL.revokeObjectURL(url);
   });
 
-  function onFile(e: Event & { currentTarget: HTMLInputElement }) {
+  /** Shows `file` as the new cover (or clears the local one when undefined). */
+  function useFile(file: File | undefined) {
     const old = preview();
     if (old) URL.revokeObjectURL(old);
-    const file = e.currentTarget.files?.[0];
     setPreview(file ? URL.createObjectURL(file) : null);
     if (file) setPoster(null);
     setRemoved(false);
+  }
+
+  function onFile(e: Event & { currentTarget: HTMLInputElement }) {
+    setErrors((prev) => ({ ...prev, thumbnail: undefined }));
+    useFile(e.currentTarget.files?.[0]);
+  }
+
+  /** Reads an image from the system clipboard and sets it as the cover. */
+  async function pasteCover() {
+    const fail = (msg: string) => setErrors((prev) => ({ ...prev, thumbnail: msg }));
+    let blob: Blob | undefined;
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) {
+          blob = await item.getType(type);
+          break;
+        }
+      }
+    } catch {
+      return fail('Impossibile leggere gli appunti: controlla i permessi del browser');
+    }
+    if (!blob) return fail('Negli appunti non c\'è un\'immagine');
+    if (!COVER_TYPES.includes(blob.type)) return fail('Formato non supportato: usa JPEG, PNG o WebP');
+    const file = new File([blob], `clipboard.${blob.type.split('/')[1]}`, { type: blob.type });
+    const input = formEl.elements.namedItem('thumbnail') as HTMLInputElement;
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    setErrors((prev) => ({ ...prev, thumbnail: undefined }));
+    useFile(file);
   }
 
   /** Fills the form with what TMDB knows about the picked title. */
@@ -70,6 +112,8 @@ export default function FilmForm(props: Props) {
     set('endDate', d.endDate);
     set('links', d.links.join('\n'));
     setType(d.type);
+    setPlatforms(d.platforms ?? []);
+    setTmdbRef({ id: d.tmdbId, type: d.mediaType });
     if (d.posterUrl) {
       const old = preview();
       if (old) URL.revokeObjectURL(old);
@@ -102,6 +146,14 @@ export default function FilmForm(props: Props) {
   return (
     <form ref={formEl} class="grid gap-6 md:grid-cols-[14rem_1fr]" onSubmit={submit} novalidate>
       <Show when={poster()}>{(url) => <input type="hidden" name="posterUrl" value={url()} />}</Show>
+      <Show when={tmdbRef()}>
+        {(ref) => (
+          <>
+            <input type="hidden" name="tmdbId" value={ref().id} />
+            <input type="hidden" name="tmdbType" value={ref().type} />
+          </>
+        )}
+      </Show>
       <div class="flex flex-col gap-3">
         <Label for="thumbnail">Copertina</Label>
         <div class="flex aspect-[2/3] items-center justify-center overflow-hidden rounded-xl border bg-muted">
@@ -113,6 +165,9 @@ export default function FilmForm(props: Props) {
           </Show>
         </div>
         <Input id="thumbnail" name="thumbnail" type="file" accept="image/jpeg,image/png,image/webp" onChange={onFile} />
+        <Button type="button" variant="outline" size="sm" onClick={pasteCover}>
+          Incolla dagli appunti
+        </Button>
         <Show when={props.film?.thumbnailUrl && !removed() && !preview() && !poster()}>
           <Button type="button" variant="ghost" size="sm" onClick={() => setRemoved(true)}>
             Rimuovi copertina
@@ -179,10 +234,36 @@ export default function FilmForm(props: Props) {
           <FieldError message={errors().links} />
         </div>
 
-        <label class="flex items-center gap-3 text-sm">
-          <Switch name="seen" value="true" defaultChecked={props.film?.seen ?? false} />
-          Già visto
-        </label>
+        <div class="grid gap-2">
+          <Label>Dove vederlo</Label>
+          <div class="flex flex-wrap gap-2">
+            <For each={platformChoices()}>
+              {(p) => (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={platforms().includes(p) ? 'default' : 'outline'}
+                  aria-pressed={platforms().includes(p) ? 'true' : 'false'}
+                  onClick={() => togglePlatform(p)}
+                >
+                  {p}
+                </Button>
+              )}
+            </For>
+          </div>
+          <For each={platforms()}>{(p) => <input type="hidden" name="platforms" value={p} />}</For>
+        </div>
+
+        <div class="flex flex-wrap gap-6">
+          <label class="flex items-center gap-3 text-sm">
+            <Switch name="seen" value="true" defaultChecked={props.film?.seen ?? false} />
+            Già visto
+          </label>
+          <label class="flex items-center gap-3 text-sm">
+            <Switch name="inLibrary" value="true" defaultChecked={props.film?.inLibrary ?? false} />
+            In libreria
+          </label>
+        </div>
 
         <FieldError message={submitError()} />
 

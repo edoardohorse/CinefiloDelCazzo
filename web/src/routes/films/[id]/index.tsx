@@ -69,6 +69,9 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
             <Show when={film().seen}>
               <Badge>Visto</Badge>
             </Show>
+            <Show when={film().inLibrary}>
+              <Badge variant="outline">In libreria</Badge>
+            </Show>
           </div>
           <h1 class="text-3xl font-semibold tracking-tight">
             {film().name}
@@ -86,6 +89,12 @@ export default function FilmDetail(props: RouteProps<typeof route>) {
           </Show>
           <Show when={film().description}>
             {(desc) => <p class="whitespace-pre-line leading-relaxed">{desc()}</p>}
+          </Show>
+          <Show when={film().platforms.length > 0}>
+            <p class="text-sm">
+              <span class="text-muted-foreground">Disponibile su: </span>
+              {film().platforms.join(', ')}
+            </p>
           </Show>
           <Show when={film().links.length > 0}>
             <ul class="flex flex-wrap gap-2">

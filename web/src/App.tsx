@@ -71,7 +71,12 @@ export default function App() {
             <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">
               TMDB
             </a>
-            . Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
+            . Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB. Dati sulle piattaforme
+            streaming forniti da{' '}
+            <a href="https://www.justwatch.com" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">
+              JustWatch
+            </a>
+            .
           </footer>
           <Toaster />
         </>
