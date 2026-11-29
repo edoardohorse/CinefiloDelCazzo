@@ -18,7 +18,10 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
-    port: 5173,
+    port: 3000,
+    // Listen on the LAN too, to open the app from a phone (http://<pc-ip>:3000).
+    host: true,
+    strictPort: true,
     // In dev there is no Caddy/Authelia: forward /api to the Go server and
     // impersonate DEV_USER (the API trusts Remote-User from localhost).
     proxy: {

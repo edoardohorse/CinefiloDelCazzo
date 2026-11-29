@@ -20,7 +20,7 @@ Everything goes through `make` (`make help` lists targets). Go is **not** instal
 ```bash
 make dev         # dev-api + dev-web together
 make dev-api     # dev Postgres + Go API on :8080 (no auth, trusts Remote-User from localhost)
-make dev-web     # Vite on :5173, proxies /api to :8080 as user "dev" (override with DEV_USER=name)
+make dev-web     # Vite on :3000, proxies /api to :8080 as user "dev" (override with DEV_USER=name)
 make test        # go test (integration tests use the cinefilo_test DB) + vitest
 make lint        # gofmt, go vet, tsc, oxlint
 make prod-up     # build the image and run it behind the infra (needs .env with DATABASE_URL)

@@ -50,7 +50,7 @@ prod-update: ## git pull, rebuild the image and restart
 db: ## Start the dev Postgres (127.0.0.1:5432)
 	$(DEV) up -d --wait postgres
 
-dev: db ## API on :8080 and Vite on :5173 together (Ctrl+C stops both)
+dev: db ## API on :8080 and Vite on :3000 together (Ctrl+C stops both)
 	@trap 'docker stop cinefilo-dev-api >/dev/null 2>&1' EXIT; \
 		$(API_RUN) $(GO_IMAGE) go run ./cmd/api & \
 		cd web && npm run dev
@@ -58,7 +58,7 @@ dev: db ## API on :8080 and Vite on :5173 together (Ctrl+C stops both)
 dev-api: db ## Go API on :8080 against the dev Postgres
 	$(API_RUN) -it $(GO_IMAGE) go run ./cmd/api
 
-dev-web: ## Vite on :5173 (proxies /api to :8080 as user "dev")
+dev-web: ## Vite on :3000 (proxies /api to :8080 as user "dev")
 	cd web && npm run dev
 
 test: test-api test-web ## Run all tests
