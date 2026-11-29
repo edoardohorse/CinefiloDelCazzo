@@ -68,6 +68,8 @@ export default function FilmForm(props: Props) {
   const [tmdbRef, setTmdbRef] = createSignal<{ id: number; type: 'movie' | 'tv' } | null>(() =>
     props.film?.tmdbId && props.film.tmdbType ? { id: props.film.tmdbId, type: props.film.tmdbType } : null,
   );
+  // Last TMDB pick on an existing film, applied only to empty fields: kept to offer a full overwrite.
+  const [picked, setPicked] = createSignal<LookupDetails | null>(null);
   let formEl!: HTMLFormElement;
 
   // Unsaved changes: the baseline is taken on the first interaction with the form, when
@@ -150,21 +152,26 @@ export default function FilmForm(props: Props) {
     useFile(file);
   }
 
-  /** Fills the form with what TMDB knows about the picked title. */
-  function applyDetails(d: LookupDetails) {
+  /**
+   * Fills the form with what TMDB knows about the picked title. On an existing film only
+   * empty fields are filled, unless `overwrite` (the "use all TMDB data" button).
+   */
+  function applyDetails(d: LookupDetails, overwrite = !props.film) {
     const field = (name: string) => formEl.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null;
     const set = (name: string, value: string) => {
       const el = field(name);
-      if (el) el.value = value;
+      if (el && (overwrite || !el.value.trim())) el.value = value;
     };
+    setPicked(overwrite ? null : d);
     set('description', d.description);
     set('releaseDate', d.releaseDate);
     set('endDate', d.endDate);
     set('links', d.links.join('\n'));
-    setType(d.type);
+    if (overwrite) setType(d.type);
+    // Platforms always follow TMDB: the server re-reads them for linked films anyway.
     setPlatforms(d.platforms ?? []);
     setTmdbRef({ id: d.tmdbId, type: d.mediaType });
-    if (d.posterUrl) {
+    if (d.posterUrl && (overwrite || !currentImage())) {
       const old = preview();
       if (old) URL.revokeObjectURL(old);
       setPreview(null);
@@ -239,15 +246,40 @@ export default function FilmForm(props: Props) {
       <div class="flex flex-col gap-5">
         <div class="grid gap-2">
           <Label for="name">Titolo</Label>
-          <Show
-            when={props.film}
-            fallback={<TitleSearch id="name" invalid={!!errors().name} onDetails={applyDetails} />}
-          >
-            {(film) => (
-              <Input id="name" name="name" defaultValue={film().name} aria-invalid={errors().name ? 'true' : undefined} required />
+          <TitleSearch
+            id="name"
+            initial={props.film?.name}
+            autofocus={!props.film}
+            invalid={!!errors().name}
+            onDetails={(d) => applyDetails(d)}
+          />
+          <FieldError message={errors().name} />
+          <Show when={tmdbRef()}>
+            {(ref) => (
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span>Collegato a TMDB ({ref().type === 'tv' ? 'serie' : 'film'} {ref().id})</span>
+                <Show when={picked()}>
+                  {(d) => (
+                    <Button type="button" variant="link" size="sm" class="h-auto p-0 text-xs" onClick={() => applyDetails(d(), true)}>
+                      Sostituisci tutto con i dati TMDB
+                    </Button>
+                  )}
+                </Show>
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  class="h-auto p-0 text-xs"
+                  onClick={() => {
+                    setTmdbRef(null);
+                    setPicked(null);
+                  }}
+                >
+                  Scollega
+                </Button>
+              </div>
             )}
           </Show>
-          <FieldError message={errors().name} />
         </div>
 
         <div class="grid gap-5 sm:grid-cols-3">

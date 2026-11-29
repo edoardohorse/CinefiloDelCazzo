@@ -15,6 +15,10 @@ interface Option {
 interface Props {
   id: string;
   invalid?: boolean;
+  /** Starting title (edit form). */
+  initial?: string;
+  /** Focus the field once mounted (new film form). */
+  autofocus?: boolean;
   /** Called with TMDB details after a suggestion is picked. */
   onDetails: (details: LookupDetails) => void;
 }
@@ -30,13 +34,13 @@ function kind(s: Suggestion) {
  * reports that TMDB is not configured.
  */
 export default function TitleSearch(props: Props) {
-  const [title, setTitle] = createSignal('');
+  const [title, setTitle] = createSignal<string>(() => props.initial ?? '');
   const [disabled, setDisabled] = createSignal(false);
   const [loadingDetails, setLoadingDetails] = createSignal(false);
 
   // The `autofocus` attribute is ignored on client-side navigation, so focus once mounted.
   onSettled(() => {
-    document.getElementById(props.id)?.focus();
+    if (props.autofocus) document.getElementById(props.id)?.focus();
   });
 
   const options = useAsyncOptions<Option>(

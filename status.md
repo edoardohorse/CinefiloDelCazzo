@@ -22,6 +22,7 @@ Versioni: ogni ticket appartiene a una release. Quando tutti i ticket di una ver
 | CDC-14 | Notifica push giornaliera: uscite tra 7 giorni | web, api, db | v1.2.0 | TODO |
 | CDC-15 | Versione di sito e API in basso a destra | web, api, deploy | v1.0.0 | FATTO |
 | CDC-16 | Sblocco dell'account con l'impronta digitale (passkey) | infra, docs | v1.1.0 | TODO |
+| CDC-17 | Ricerca TMDB anche nella modifica dei film esistenti | web | v1.1.0 | FATTO |
 
 ## CDC-01 · Rinomina in CinefiloDelCazzo
 - Nome visibile (title, header, footer) → "CinefiloDelCazzo".
@@ -132,3 +133,11 @@ Versioni: ogni ticket appartiene a una release. Quando tutti i ticket di una ver
   - funziona anche dall'app installata (CDC-10), visto che il login si apre fuori dallo scope;
   - la durata della sessione Authelia (`remember_me`), per non chiedere l'impronta troppo spesso;
   - la regola di accesso: le passkey contano come un fattore o due (`one_factor` / `two_factor`).
+
+## CDC-17 · Ricerca TMDB in modifica
+- Nella modifica il titolo usa la stessa ricerca TMDB della creazione, partendo dal titolo attuale.
+- Scegliere un risultato collega il film (`tmdb_id`/`tmdb_type`) e aggiorna le piattaforme.
+- Gli altri campi si riempiono solo se vuoti (descrizione, date, link, copertina); il tipo resta quello del film.
+  "Sostituisci tutto con i dati TMDB" sovrascrive tutto.
+- "Collegato a TMDB" con "Scollega", che toglie il collegamento al salvataggio.
+- Serve per collegare i film importati dal vecchio DB, che non hanno `tmdb_id`.
