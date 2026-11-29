@@ -13,8 +13,8 @@ DEV_DB   := postgres://cinefilo:cinefilo@localhost:5432/cinefilo?sslmode=disable
 TEST_DB  := postgres://cinefilo:cinefilo@localhost:5432/cinefilo_test?sslmode=disable
 VERSION  := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 # Remote deploy (make deploy): the VM is too small to build, so the image is built here.
-DEPLOY_HOST ?= $(shell grep -s '^DEPLOY_HOST=' .env | cut -d= -f2-)
-DEPLOY_DIR  ?= $(or $(shell grep -s '^DEPLOY_DIR=' .env | cut -d= -f2-),CinefiloDelCazzo)
+DEPLOY_HOST ?= $(shell grep -s '^DEPLOY_HOST=' .env | cut -d= -f2- | sed 's/[[:space:]]*#.*//')
+DEPLOY_DIR  ?= $(or $(shell grep -s '^DEPLOY_DIR=' .env | cut -d= -f2- | sed 's/[[:space:]]*#.*//'),CinefiloDelCazzo)
 BASE_PATH   := $(or $(shell grep -s '^PUBLIC_BASE_PATH=' .env | cut -d= -f2-),/cinefilodelcazzo)
 IMAGE       := cinefilo:$(VERSION)
 # Go API container for local dev, shared by dev-api and dev.
